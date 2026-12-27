@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0;height:100%}[hidden]{display:none!important}</style>
-<title>Noite dos Zumbis</title>
+<title>Noite Sombria</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <meta name="claude:search" content="Jogo de sobrevivência em primeira pessoa contra ondas de zumbis em um bairro abandonado, com três armas e chefão, jogável no celular ou no teclado. Visual de labirinto 3D retrô à noite, com mira, munição, vida e recorde.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -58,7 +58,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <button class="b" id="sw">Trocar arma</button>
 <button class="b" id="fire">ATIRAR</button>
 <div id="ov">
-<div class="col"><h1 id="t">Noite dos Zumbis</h1>
+<div class="col"><h1 id="t">Noite Sombria</h1>
 <p id="d"></p>
 <div class="row" id="df" role="group" aria-label="Dificuldade"><button data-d="0">Fácil</button><button data-d="1">Normal</button><button data-d="2">Difícil</button></div>
 <div class="row"><button id="nm"></button><button id="pb">Perfil</button></div>
@@ -205,7 +205,7 @@ $('rel').addEventListener('pointerdown',e=>{e.preventDefault();reloadGun()});
 $('sw').addEventListener('pointerdown',e=>{e.preventDefault();swap()});
 function lobby(t,d,go){$('t').textContent=t;$('d').textContent=d;$('go').textContent=go}
 let best0=0;try{best0=+localStorage.getItem('nz2')||0}catch(e){}
-lobby('Noite dos Zumbis',best0?`Seu recorde: ${best0} zumbis.`:'Sobreviva ao máximo de ondas.','Jogar');
+lobby('Noite Sombria',best0?`Seu recorde: ${best0} zumbis.`:'Sobreviva ao máximo de ondas.','Jogar');
 const setD=n=>{dif=n;for(const b of $('df').children)b.setAttribute('aria-pressed',+b.dataset.d===n)};setD(1);
 for(const b of $('df').children)b.onclick=()=>setD(+b.dataset.d);
 const keys4=Object.keys(KIND);const pick=n=>{sel=(n+4)%4;$('zn').textContent=KIND[keys4[sel]].n;$('zi').textContent=KIND[keys4[sel]].i};pick(0);
@@ -223,14 +223,14 @@ const pl=[{id:'host',n:1,apelido:meuNome,k:myK,x:p.x,y:p.y,hp:p.hp},...[...other
 const m={t:'s',wave,kills,pause,msg,z:z.map(e=>({id:e.id,k:e.k,n:e.n,x:e.x,y:e.y,hp:e.hp,full:e.full,t:e.t,cd:e.cd})),items:items.map(i=>({id:i.id,k:i.k,x:i.x,y:i.y}))};
 for(const[id,o]of others)send(o.conn,{...m,me:{n:o.n,k:o.k},pl:pl.filter(q=>q.id!==id)},true)}
 function count(){$('d').textContent=`Sala ${code}: ${others.size+1} de 4 jogadores. Passe o código e toque em Jogar.`}
-function leave(t){sala=[];if(peer)peer.destroy();peer=null;guest=null;others.clear();run=false;$('ov').hidden=false;$('go').hidden=false;lobby('Noite dos Zumbis',t,'Jogar')}
-function host(){if(!window.Peer)return lobby('Noite dos Zumbis','Sem conexão para o modo online.','Jogar');leave('Criando a sala…');
+function leave(t){sala=[];if(peer)peer.destroy();peer=null;guest=null;others.clear();run=false;$('ov').hidden=false;$('go').hidden=false;lobby('Noite Sombria',t,'Jogar')}
+function host(){if(!window.Peer)return lobby('Noite Sombria','Sem conexão para o modo online.','Jogar');leave('Criando a sala…');
 code=[...Array(4)].map(()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');peer=new Peer(PRE+code);peer.on('open',count);
 peer.on('error',()=>leave('Não deu para criar a sala. Tente de novo.'));
 peer.on('connection',c=>{c.on('open',()=>{if(others.size>=3){c.close();return}let n=2;while([...others.values()].some(o=>o.n===n))n++;others.set(c.peer,{conn:c,apelido:c.apelido,n,k:0,x:11.5,y:10.5,hp:100});if(run)send(c,{t:'go',dif});else count()});
 c.on('data',m=>{if(m.t==='nome'){c.apelido=limpa(m.nome);if(m.pf)c.pf=limpaPf(m.pf)}if(m.t==='like'&&c.pf){if(m.to===perfil.id)ganhaLike(c.pf.id);else for(const q of others.values())if(q.conn.pf?.id===m.to)send(q.conn,{t:'like',de:c.pf.id})}const o=others.get(c.peer);if(!o||o.conn!==c)return;if(m.t==='nome')o.apelido=limpa(m.nome);if(m.t==='p'){o.x=m.x;o.y=m.y;o.hp=m.hp}if(m.t==='hit'){const e=z.find(e=>e.id===m.id);if(e)damage(e,m.d,o)}if(m.t==='take')items=items.filter(i=>i.id!==m.id)});
 c.on('close',()=>{others.delete(c.peer);if(!run)count()})})}
-function join(){const k=(prompt('Código da sala')||'').trim().toUpperCase();if(!k)return;if(!window.Peer)return lobby('Noite dos Zumbis','Sem conexão para o modo online.','Jogar');leave('Conectando…');code=k;
+function join(){const k=(prompt('Código da sala')||'').trim().toUpperCase();if(!k)return;if(!window.Peer)return lobby('Noite Sombria','Sem conexão para o modo online.','Jogar');leave('Conectando…');code=k;
 peer=new Peer();peer.on('error',()=>leave('Sala não encontrada ou sem conexão.'));
 peer.on('open',()=>{const c=peer.connect(PRE+k);guest=c;c.on('open',()=>{send(c,{t:'nome',nome:meuNome});$('go').hidden=true;$('d').textContent=`Você entrou na sala ${k}. Aguarde o dono começar.`});c.on('data',receive);c.on('close',()=>leave('A sala foi fechada ou está cheia.'))})}
 function receive(m){if(m.t==='sala')sala=m.lista.map(q=>({nome:limpa(q.nome),pf:limpaPf(q.pf)}));if(m.t==='like')ganhaLike(num(m.de));if(m.t==='go'){setD(m.dif);start();wave=0;z=[];items=[];taken.clear()}
