@@ -147,10 +147,10 @@ function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}p={x:11.5,y
 // placar: abates de cada jogador, do maior para o menor
 const placar=()=>[{n:myN,k:myK,eu:true},...[...others.values()].map(o=>({n:o.n,k:o.k||0,apelido:o.apelido}))].sort((a,b)=>b.k-a.k).map(q=>({...q,nome:q.eu?meuNome||'Você':q.apelido||'Jogador '+q.n}));
 // nome do jogador, guardado no aparelho
-const limpa=t=>String(t??'').replace(/\s+/g,' ').trim().slice(0,12);
+const limpa=t=>{const n=String(t??'').replace(/\s+/g,' ').trim();return[...n].slice(0,20).join('')};
 let meuNome='';try{meuNome=limpa(localStorage.getItem('nzNome'))}catch(e){}
 const mostraNome=()=>$('nm').textContent=meuNome?`Nome: ${meuNome} ✎`:'Colocar meu nome ✎';mostraNome();
-$('nm').onclick=()=>{const t=prompt('Seu nome (até 12 letras)',meuNome);if(t===null)return;meuNome=limpa(t);try{localStorage.setItem('nzNome',meuNome)}catch(e){}mostraNome();if(guest)send(guest,{t:'nome',nome:meuNome})};
+$('nm').onclick=()=>{const t=prompt('Seu nome (até 20 caracteres)',meuNome);if(t===null)return;meuNome=limpa(t);try{localStorage.setItem('nzNome',meuNome)}catch(e){}mostraNome();if(guest)send(guest,{t:'nome',nome:meuNome})};
 function end(){run=false;let best=0;try{best=+localStorage.getItem('nz2')||0;if(myK>best)localStorage.setItem('nz2',myK)}catch(e){}
 lobby('Você caiu',others.size?`Onda ${wave}. `+placar().map((q,i)=>`${i+1}º ${q.nome}: ${q.k}`).join(' · '):`Onda ${wave}, ${myK} zumbis derrubados. Recorde: ${Math.max(best,myK)}.`,'Jogar de novo');$('ov').hidden=false}
 function reloadGun(){const w=WP[gun];if(run&&!reload&&p.am[gun]<w.max&&p.res[gun]>0){reload=gun===1?1.4:1.1;beep(300,.15,'triangle')}}
