@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0;height:100%}[hidden]{display:none!important}</style>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0d1117"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="icone-192.png"><style>html,body{margin:0;height:100%}[hidden]{display:none!important}</style>
 <title>Noite Sombria</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -75,6 +75,8 @@ p{margin:0;max-width:34ch;line-height:1.5}
 .it canvas{width:48px;height:72px}
 .card{flex:1 1 0;min-width:0;max-width:200px;width:auto;padding:8px}
 #cards .card div{flex-wrap:wrap;gap:0 6px}
+#g #st{position:absolute;inset:0;z-index:10;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 40%,#33224a,#0d1117 75%);color:var(--fg);font:700 18px system-ui}
+#g #st[hidden]{display:none}#st b{font-size:36px;color:var(--acc)}
 </style>
 <div id="g">
 <canvas id="c"></canvas>
@@ -96,6 +98,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div class="row"><button id="zp" aria-label="Zumbi anterior">‹</button><button id="zx" aria-label="Próximo zumbi">›</button></div></div>
 </div>
 <div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">← Voltar</button></div>
+<button id="st" hidden><b>Noite Sombria</b><span>Toque para começar</span></button>
 <div id="pf" hidden role="dialog" aria-label="Perfil"><div id="cards"></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="pc">← Voltar</button></div></div>
 </div>
 <script>
@@ -334,6 +337,12 @@ const n=document.createElement('b');n.textContent=k.n;const b=document.createEle
 b.onclick=()=>{perfil[aba]=i;salva();desenhaCofre()};d.append(c,n,b);return d}))}
 $('cb').onclick=()=>{$('cf').hidden=false;desenhaCofre()};$('cc').onclick=()=>$('cf').hidden=true;
 $('tp').onclick=()=>{aba='skin';desenhaCofre()};$('ta').onclick=()=>{aba='arma';desenhaCofre()};
+// ---- tela cheia e deitado (precisa de um toque; no iPhone o jogo só gira) ----
+const celular=matchMedia('(pointer:coarse)').matches;
+async function deitar(){if(!celular)return;try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation.lock('landscape')}catch(e){}setTimeout(size,300)}
+$('st').hidden=!celular;$('st').onclick=()=>{$('st').hidden=true;deitar()};
+for(const id of['go','mk'])$(id).addEventListener('click',deitar);
+document.addEventListener('fullscreenchange',()=>setTimeout(size,200));
 $('go').onclick=()=>{if(guest)return;start();for(const o of others.values()){o.k=0;o.hp=100;o.x=11.5;o.y=10.5;send(o.conn,{t:'go',dif})}};
 function move(o,dx,dy){const r=.2;if(!wall(o.x+dx+Math.sign(dx)*r,o.y))o.x+=dx;if(!wall(o.x,o.y+dy+Math.sign(dy)*r))o.y+=dy}
 function update(dt){
