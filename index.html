@@ -129,7 +129,7 @@ lamp:shades(cv(64,96,(q,R)=>{const g=q.createRadialGradient(32,14,2,32,14,30);g.
 car:shades(cv(96,64,(q,R)=>{R(6,34,84,20,'#5a2e2a');R(22,16,48,20,'#6e3a32');R(27,20,17,13,'#1d2a3a');R(48,20,17,13,'#1d2a3a');for(const a of[22,74]){q.fillStyle='#0c0c0e';q.beginPath();q.arc(a,54,10,0,7);q.fill()}R(8,39,7,5,'#d8c56a')}))};
 const PROPS=[['tree',2,2,1.5],['tree',26,9,1.4],['tree',11,20,1.6],['lamp',11,8,1.5],['lamp',16,13,1.5],['lamp',26,2,1.5],['lamp',2,20,1.5],['car',17,10,.55],['car',9,10,.55],['car',26,18,.55]].map(([k,a,b,sz])=>({k,x:a+.5,y:b+.5,sz}));
 // armas
-const WP=[{n:'Pistola',max:12,d:2,rate:.3,spread:0,pel:1,from:1,f:180},{n:'Escopeta',max:6,d:1,rate:.8,spread:.14,pel:8,from:2,f:110},{n:'Metralhadora',max:30,d:1,rate:.09,spread:.04,pel:1,from:4,f:240}];
+const WP=[{n:'Pistola',max:12,d:2,rate:.3,spread:0,pel:1,from:1,f:180},{n:'Escopeta',max:6,d:1,rate:.8,spread:.09,pel:1,from:2,f:110},{n:'Metralhadora',max:30,d:1,rate:.09,spread:.04,pel:1,from:4,f:240}];
 let rot=false;
 // converte o toque para as coordenadas do jogo girado
 const loc=e=>rot?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
@@ -141,7 +141,7 @@ function spawn(k){const t=KIND[k],hp=k==='B'?t.hp+(wave-5)*10:t.hp+(wave>3?wave-
 function next(){wave++;z=[];fall=[];const n=4+wave*2+others.size*3;for(let i=0;i<n;i++)spawn(wave>2&&i%5===0?'g':wave>1&&i%3===0?'r':'c');
 if(wave%5===0)spawn('B');items=[{...free(),k:'v'},{...free(),k:'m'},{...free(),k:'m'}];
 msg='Onda '+wave;const novo=WP.findIndex(w=>w.from===wave&&wave>1);if(novo>0){gun=novo;reload=0;msg+=' · '+WP[novo].n+' liberada!'}if(wave%5===0)msg='Onda '+wave+' · O CHEFÃO chegou!';pause=2.2}
-function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}p={x:11.5,y:10.5,a:0,hp:100,am:WP.map(w=>w.max),res:[1/0,24,90]};gun=0;pitch=0;wave=0;kills=0;reload=cool=0;ft=0;next();run=true;$('ov').hidden=true}
+function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}p={x:11.5,y:10.5,a:0,hp:100,am:WP.map(w=>w.max),res:[1/0,120,600]};gun=0;pitch=0;wave=0;kills=0;reload=cool=0;ft=0;next();run=true;$('ov').hidden=true}
 function end(){run=false;let best=0;try{best=+localStorage.getItem('nz2')||0;if(kills>best)localStorage.setItem('nz2',kills)}catch(e){}
 lobby('Você caiu',`Onda ${wave}, ${kills} zumbis derrubados. Recorde: ${Math.max(best,kills)}.`,'Jogar de novo');$('ov').hidden=false}
 function reloadGun(){const w=WP[gun];if(run&&!reload&&p.am[gun]<w.max&&p.res[gun]>0){reload=gun===1?1.4:1.1;beep(300,.15,'triangle')}}
@@ -152,12 +152,19 @@ function ray(a){const dx=Math.cos(a),dy=Math.sin(a);let mx=p.x|0,my=p.y|0;const 
 while(true){if(tx<ty){d=tx;tx+=ex;mx+=sx;side=0}else{d=ty;ty+=ey;my+=sy;side=1}const t=cell(mx,my);if(t!=='.'){let u=side?p.x+d*dx:p.y+d*dy;return{d,side,t,u:u-Math.floor(u)}}}}
 function rel(e){let a=Math.atan2(e.y-p.y,e.x-p.x)-p.a;return Math.atan2(Math.sin(a),Math.cos(a))}
 function shoot(){const w=WP[gun];if(!run||cool>0||reload||p.hp<=0)return;if(!p.am[gun]){reloadGun();return}p.am[gun]--;cool=w.rate;flash=.07;beep(w.f,gun===1?.35:.14,'sawtooth');
-for(let n=0;n<w.pel;n++){const{hit,head}=target((Math.random()-.5)*2*w.spread);
-if(hit){hit.t=.09;const d=head?(hit.k==='B'?w.d*3:hit.k==='g'?w.d*2:999):w.d;if(head){headT=.7;beep(900,.1,'square')}if(guest)send(guest,{t:'hit',id:hit.id,d});else damage(hit,d)}}}
+for(let n=0;n<w.pel;n++){const{hit,head}=gun===1?target(0,w.spread):target((Math.random()-.5)*2*w.spread);
+if(hit){hit.t=.09;const d=dano(hit,gun,head);if(head){headT=.7;beep(900,.1,'square')}if(guest)send(guest,{t:'hit',id:hit.id,d});else damage(hit,d)}}}
+// tiros para matar: [peito onda 1, peito onda 10, cabeça onda 1, cabeça onda 10]
+const TIROS=[ // pistola, escopeta, metralhadora
+{c:[4,1,3,1],r:[3,1,2,1],g:[12,5,8,3],B:[200,200,100,100]},
+{c:[2,1,1,1],r:[2,1,1,1],g:[4,4,2,2],B:[100,100,50,50]},
+{c:[4,2,3,1],r:[3,2,2,1],g:[30,30,16,16],B:[250,250,150,150]}];
+function dano(e,arma,head){const t=TIROS[arma][e.k],i=head?2:0,n=Math.round(t[i]+(t[i+1]-t[i])*Math.min(wave-1,9)/9);
+if(head&&arma===0&&e.k==='r'&&Math.random()<.2){critT=0;return e.full}return e.full/n}
 function look(dy){pitch=Math.max(-H*.35,Math.min(H*.8,pitch-dy*.9))}
 // o que está na mira: f é a altura do tiro no zumbi (0 = pés, 1 = topo)
-function target(off){const P=(W/2)/Math.tan(FOV/2);let hit=null,head=false,best=99;for(const e of z){const d=Math.hypot(e.x-p.x,e.y-p.y);if(d>=best)continue;const size=KIND[e.k].size,a=rel(e),dep=Math.max(.2,d*Math.cos(a)),f=(pitch+P/dep/2)/(P/dep*size*.95),lado=Math.abs(a-off);
-if(f<0||f>.97)continue;const cab=f>.64&&lado<Math.atan(.13*size/d);if(!cab&&(f>.7||lado>=Math.atan(.25*size/d)))continue;if(ray(p.a+off).d>d){hit=e;head=cab;best=d}}return{hit,head}}
+function target(off,extra=0){const P=(W/2)/Math.tan(FOV/2);let hit=null,head=false,best=99;for(const e of z){const d=Math.hypot(e.x-p.x,e.y-p.y);if(d>=best)continue;const size=KIND[e.k].size,a=rel(e),dep=Math.max(.2,d*Math.cos(a)),f=(pitch+P/dep/2)/(P/dep*size*.95),lado=Math.abs(a-off);
+if(f<0||f>.97)continue;const cab=f>.64&&lado<Math.atan(.13*size/d);if(!cab&&(f>.7||lado>=Math.atan(.25*size/d)+extra))continue;if(ray(p.a+off).d>d){hit=e;head=cab;best=d}}return{hit,head}}
 const keys={};let mv={x:0,y:0},L=null,R=null,firing=false;
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='KeyR')reloadGun();if(e.code==='KeyQ'&&!e.repeat)swap();if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=0);
@@ -188,7 +195,7 @@ const s=Math.min(1,.55+K.size*.25),ph=t%3000>2400?4:(t/220|0)%4;g.drawImage(K.im
 let peer=null,code='',nid=0,clock=0;
 const PRE='noite-zumbis-';
 function send(c,m,leve){if(!c||!c.open)return;if(leve&&c.dataChannel?.bufferedAmount>65536)return;try{c.send(m)}catch(e){}}
-function damage(e,d){const i=z.indexOf(e);if(i<0)return;e.hp-=d;e.t=.09;if(e.hp<=0){z.splice(i,1);fall.push({...e,die:.45,t:0});kills++;beep(90,.3,'square');if(Math.random()<.12)items.push({x:e.x,y:e.y,k:Math.random()<.5?'v':'m'})}}
+function damage(e,d){const i=z.indexOf(e);if(i<0)return;e.hp-=d;e.t=.09;if(e.hp<=.01){z.splice(i,1);fall.push({...e,die:.45,t:0});kills++;beep(90,.3,'square');if(Math.random()<.12)items.push({x:e.x,y:e.y,k:Math.random()<.5?'v':'m'})}}
 function sync(){const now=performance.now();if(!others.size||now-clock<80)return;clock=now;for(const i of[...z,...items])i.id??=++nid;
 const pl=[{id:'host',x:p.x,y:p.y,hp:p.hp},...[...others.entries()].map(([id,o])=>({id,x:o.x,y:o.y,hp:o.hp}))];
 const m={t:'s',wave,kills,pause,msg,z:z.map(e=>({id:e.id,k:e.k,n:e.n,x:e.x,y:e.y,hp:e.hp,full:e.full,t:e.t,cd:e.cd})),items:items.map(i=>({id:i.id,k:i.k,x:i.x,y:i.y}))};
@@ -228,7 +235,7 @@ if(d>reach){let gx=o.x,gy=o.y;const cx=e.x|0,cy=e.y|0;if(d>1.2){let best=field[c
 const a=Math.atan2(gy-e.y,gx-e.x),q=e.s*dt;move(e,Math.cos(a)*q,Math.sin(a)*q)}
 else if(e.cd<=0){e.cd=1;// Errante: dano sorteado por dificuldade, com 15% de crítico (dobro)
 const crit=e.k==='c'&&Math.random()<.15,[min,max]=[[1,2],[2,3],[8,10]][dif];const dano=e.k==='c'?(min+rnd(max-min+1))*(crit?2:1):Math.round((e.k==='B'?30:e.k==='g'?18:10)*[.6,1,1.4][dif]);if(o===p){p.hp-=dano;hurt=.35;if(crit)critT=.9;beep(70,.25,'square')}else{o.hp-=dano;send(o.conn,{t:'hurt',d:dano,crit})}}}
-items=items.filter(i=>{if(p.hp<=0||Math.hypot(i.x-p.x,i.y-p.y)>.6)return true;if(guest){taken.add(i.id);send(guest,{t:'take',id:i.id})}if(i.k==='v')p.hp=Math.min(100,p.hp+35);else{p.res[1]+=12;p.res[2]+=60}beep(700,.12,'sine');return false});
+items=items.filter(i=>{if(p.hp<=0||Math.hypot(i.x-p.x,i.y-p.y)>.6)return true;if(guest){taken.add(i.id);send(guest,{t:'take',id:i.id})}if(i.k==='v')p.hp=Math.min(100,p.hp+35);else{p.res[1]+=30;p.res[2]+=150}beep(700,.12,'sine');return false});
 if(p.hp<=0)p.hp=0;
 if(guest){send(guest,{t:'p',x:p.x,y:p.y,a:p.a,hp:p.hp},true);return}
 if(p.hp<=0&&![...others.values()].some(o=>o.hp>0)){for(const o of others.values())send(o.conn,{t:'over'});end()}else if(!z.length){next();if(p.hp<=0){p.hp=100;p.x=11.5;p.y=10.5}for(const o of others.values())o.hp=100}
@@ -269,7 +276,7 @@ if(critT>0){x.fillStyle='#ffd35a';x.textAlign='center';x.font=`800 ${24*u}px sys
 if(headT>0){x.fillStyle='#ff6b5e';x.textAlign='center';x.font=`800 ${20*u}px system-ui`;x.fillText('NA CABEÇA!',W/2,H*.38)}
 x.fillStyle='#b6f36a';x.textAlign='center';x.font=`800 ${19*u}px system-ui`;if(pause>0)x.fillText(msg,W/2,H*.3,W*.9);else if(reload)x.fillText('Recarregando',W/2,H*.62);else if(p.hp<=0)x.fillText('Você caiu. Volta na próxima onda',W/2,H*.62,W*.9);else if(!p.am[gun])x.fillText(p.res[gun]?'Recarregue!':'Sem munição! Troque de arma',W/2,H*.62,W*.9);
 $('hp').textContent='Vida '+p.hp;$('wv').textContent=`Onda ${wave} · ${kills}`;$('am').textContent=`${WP[gun].n} ${p.am[gun]}/${p.res[gun]===1/0?'∞':p.res[gun]}`}
-p={x:11.5,y:10.5,a:0,hp:100,am:[12,6,30],res:[1/0,24,90]};z=[{x:15.5,y:9.5,k:'c',t:0}];items=[];wave=1;kills=0;
+p={x:11.5,y:10.5,a:0,hp:100,am:[12,6,30],res:[1/0,120,600]};z=[{x:15.5,y:9.5,k:'c',t:0}];items=[];wave=1;kills=0;
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(run){update(dt);draw()}else{draw();preview()}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>
