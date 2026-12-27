@@ -159,7 +159,10 @@ const TIROS=[ // pistola, escopeta, metralhadora
 {c:[4,1,3,1],r:[3,1,2,1],g:[12,5,8,3],B:[200,200,100,100]},
 {c:[2,1,1,1],r:[2,1,1,1],g:[4,4,2,2],B:[100,100,50,50]},
 {c:[4,2,3,1],r:[3,2,2,1],g:[30,30,16,16],B:[250,250,150,150]}];
-function dano(e,arma,head){const t=TIROS[arma][e.k],i=head?2:0,n=Math.round(t[i]+(t[i+1]-t[i])*Math.min(wave-1,9)/9);
+// modo fácil: [peito, cabeça] por arma
+const FACIL=[{c:[3,1],r:[3,1],g:[12,5],B:[200,70]},{c:[1,1],r:[1,1],g:[3,1],B:[100,50]},{c:[4,1],r:[3,1],g:[10,5],B:[100,60]}];
+function dano(e,arma,head){const t=TIROS[arma][e.k],i=head?2:0;let n=Math.round(t[i]+(t[i+1]-t[i])*Math.min(wave-1,9)/9);
+if(dif===0)n=Math.min(n,FACIL[arma][e.k][head?1:0]);
 if(head&&arma===0&&e.k==='r'&&Math.random()<.2){critT=0;return e.full}return e.full/n}
 function look(dy){pitch=Math.max(-H*.35,Math.min(H*.8,pitch-dy*.9))}
 // o que está na mira: f é a altura do tiro no zumbi (0 = pés, 1 = topo)
