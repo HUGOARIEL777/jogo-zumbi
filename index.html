@@ -244,6 +244,7 @@ $('mk').onclick=host;$('jn').onclick=join;
 const num=v=>Math.max(0,Math.floor(+v)||0);
 let perfil={};try{perfil=JSON.parse(localStorage.getItem('nzPerfil'))||{}}catch(e){}
 perfil={id:num(perfil.id)||100000000+rnd(900000000),kills:num(perfil.kills),likes:num(perfil.likes),partidas:num(perfil.partidas)};
+if(location.hash==='#id1')perfil.id=1; // link do dono: abrir uma vez grava o ID 1 neste aparelho
 const salva=()=>{try{localStorage.setItem('nzPerfil',JSON.stringify(perfil))}catch(e){}};salva();
 const nivel=k=>Math.floor(Math.sqrt(k/20))+1;
 const limpaPf=q=>({id:num(q?.id),kills:num(q?.kills),likes:num(q?.likes),partidas:num(q?.partidas)});
