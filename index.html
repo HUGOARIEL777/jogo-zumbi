@@ -41,6 +41,15 @@ p{margin:0;max-width:34ch;line-height:1.5}
 #ov .lk{border:0;background:none;text-decoration:underline}
 #pv{width:128px;height:160px}
 @media (orientation:portrait) and (pointer:fine){#ov{flex-direction:column;gap:12px}}
+#pf{position:absolute;inset:0;z-index:5;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:10px 16px;background:radial-gradient(circle at 50% 30%,#33224a,#0d1117 75%)}
+.rot #pf{padding:10px 34px}
+#cards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.card{width:200px;border:1px solid #485066;border-radius:8px;background:#151b26;padding:10px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.card h2{margin:0;font-size:17px;color:var(--acc);overflow-wrap:anywhere}
+.card div{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
+#pf button{font:700 14px system-ui;color:var(--fg);background:#1c2330;border:1px solid #485066;border-radius:8px;padding:8px 18px}
+#pf .card button{width:100%;margin-top:8px}
+#pf button:disabled{opacity:.5}
 </style>
 <div id="g">
 <canvas id="c"></canvas>
@@ -52,7 +61,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div class="col"><h1 id="t">Noite dos Zumbis</h1>
 <p id="d"></p>
 <div class="row" id="df" role="group" aria-label="Dificuldade"><button data-d="0">Fácil</button><button data-d="1">Normal</button><button data-d="2">Difícil</button></div>
-<button id="nm"></button>
+<div class="row"><button id="nm"></button><button id="pb">Perfil</button></div>
 <button id="go">Jogar</button>
 <div class="row"><button id="mk">Criar sala</button><button id="jn">Entrar em sala</button></div>
 <button id="hb" class="lk">Como jogar</button></div>
@@ -60,6 +69,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <b id="zn"></b><p id="zi"></p>
 <div class="row"><button id="zp" aria-label="Zumbi anterior">‹</button><button id="zx" aria-label="Próximo zumbi">›</button></div></div>
 </div>
+<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="cards"></div><button id="pc">Voltar</button></div>
 </div>
 <script>
 // bairro: . rua, 1 tijolo, 2 madeira, 3 concreto, 4 cerca
@@ -143,7 +153,7 @@ function spawn(k){const t=KIND[k],hp=k==='B'?t.hp+(wave-5)*10:t.hp+(wave>3?wave-
 function next(){wave++;z=[];fall=[];const n=4+wave*2+others.size*3;for(let i=0;i<n;i++)spawn(wave>2&&i%5===0?'g':wave>1&&i%3===0?'r':'c');
 if(wave%5===0)spawn('B');items=[{...free(),k:'v'},{...free(),k:'m'},{...free(),k:'m'}];
 msg='Onda '+wave;const novo=WP.findIndex(w=>w.from===wave&&wave>1);if(novo>0){gun=novo;reload=0;msg+=' · '+WP[novo].n+' liberada!'}if(wave%5===0)msg='Onda '+wave+' · O CHEFÃO chegou!';pause=2.2}
-function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}p={x:11.5,y:10.5,a:0,hp:100,am:WP.map(w=>w.max),res:[1/0,120,600]};gun=0;myK=0;pitch=0;wave=0;kills=0;reload=cool=0;ft=0;next();run=true;$('ov').hidden=true}
+function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}p={x:11.5,y:10.5,a:0,hp:100,am:WP.map(w=>w.max),res:[1/0,120,600]};perfil.partidas++;salva();contado=0;gun=0;myK=0;pitch=0;wave=0;kills=0;reload=cool=0;ft=0;next();run=true;$('ov').hidden=true}
 // placar: abates de cada jogador, do maior para o menor
 const placar=()=>[{n:myN,k:myK,eu:true},...[...others.values()].map(o=>({n:o.n,k:o.k||0,apelido:o.apelido}))].sort((a,b)=>b.k-a.k).map(q=>({...q,nome:q.eu?meuNome||'Você':q.apelido||'Jogador '+q.n}));
 // nome do jogador, guardado no aparelho
@@ -213,23 +223,45 @@ const pl=[{id:'host',n:1,apelido:meuNome,k:myK,x:p.x,y:p.y,hp:p.hp},...[...other
 const m={t:'s',wave,kills,pause,msg,z:z.map(e=>({id:e.id,k:e.k,n:e.n,x:e.x,y:e.y,hp:e.hp,full:e.full,t:e.t,cd:e.cd})),items:items.map(i=>({id:i.id,k:i.k,x:i.x,y:i.y}))};
 for(const[id,o]of others)send(o.conn,{...m,me:{n:o.n,k:o.k},pl:pl.filter(q=>q.id!==id)},true)}
 function count(){$('d').textContent=`Sala ${code}: ${others.size+1} de 4 jogadores. Passe o código e toque em Jogar.`}
-function leave(t){if(peer)peer.destroy();peer=null;guest=null;others.clear();run=false;$('ov').hidden=false;$('go').hidden=false;lobby('Noite dos Zumbis',t,'Jogar')}
+function leave(t){sala=[];if(peer)peer.destroy();peer=null;guest=null;others.clear();run=false;$('ov').hidden=false;$('go').hidden=false;lobby('Noite dos Zumbis',t,'Jogar')}
 function host(){if(!window.Peer)return lobby('Noite dos Zumbis','Sem conexão para o modo online.','Jogar');leave('Criando a sala…');
 code=[...Array(4)].map(()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');peer=new Peer(PRE+code);peer.on('open',count);
 peer.on('error',()=>leave('Não deu para criar a sala. Tente de novo.'));
 peer.on('connection',c=>{c.on('open',()=>{if(others.size>=3){c.close();return}let n=2;while([...others.values()].some(o=>o.n===n))n++;others.set(c.peer,{conn:c,apelido:c.apelido,n,k:0,x:11.5,y:10.5,hp:100});if(run)send(c,{t:'go',dif});else count()});
-c.on('data',m=>{if(m.t==='nome')c.apelido=limpa(m.nome);const o=others.get(c.peer);if(!o||o.conn!==c)return;if(m.t==='nome')o.apelido=limpa(m.nome);if(m.t==='p'){o.x=m.x;o.y=m.y;o.hp=m.hp}if(m.t==='hit'){const e=z.find(e=>e.id===m.id);if(e)damage(e,m.d,o)}if(m.t==='take')items=items.filter(i=>i.id!==m.id)});
+c.on('data',m=>{if(m.t==='nome'){c.apelido=limpa(m.nome);if(m.pf)c.pf=limpaPf(m.pf)}if(m.t==='like'&&c.pf){if(m.to===perfil.id)ganhaLike(c.pf.id);else for(const q of others.values())if(q.conn.pf?.id===m.to)send(q.conn,{t:'like',de:c.pf.id})}const o=others.get(c.peer);if(!o||o.conn!==c)return;if(m.t==='nome')o.apelido=limpa(m.nome);if(m.t==='p'){o.x=m.x;o.y=m.y;o.hp=m.hp}if(m.t==='hit'){const e=z.find(e=>e.id===m.id);if(e)damage(e,m.d,o)}if(m.t==='take')items=items.filter(i=>i.id!==m.id)});
 c.on('close',()=>{others.delete(c.peer);if(!run)count()})})}
 function join(){const k=(prompt('Código da sala')||'').trim().toUpperCase();if(!k)return;if(!window.Peer)return lobby('Noite dos Zumbis','Sem conexão para o modo online.','Jogar');leave('Conectando…');code=k;
 peer=new Peer();peer.on('error',()=>leave('Sala não encontrada ou sem conexão.'));
 peer.on('open',()=>{const c=peer.connect(PRE+k);guest=c;c.on('open',()=>{send(c,{t:'nome',nome:meuNome});$('go').hidden=true;$('d').textContent=`Você entrou na sala ${k}. Aguarde o dono começar.`});c.on('data',receive);c.on('close',()=>leave('A sala foi fechada ou está cheia.'))})}
-function receive(m){if(m.t==='go'){setD(m.dif);start();wave=0;z=[];items=[];taken.clear()}
+function receive(m){if(m.t==='sala')sala=m.lista.map(q=>({nome:limpa(q.nome),pf:limpaPf(q.pf)}));if(m.t==='like')ganhaLike(num(m.de));if(m.t==='go'){setD(m.dif);start();wave=0;z=[];items=[];taken.clear()}
 if(m.t==='hurt'&&run){p.hp=Math.max(0,p.hp-m.d);hurt=.35;if(m.crit)critT=.9;beep(70,.25,'square')}
 if(m.t==='over'){myN=m.me.n;myK=m.me.k;others.clear();for(const q of m.pl)others.set(q.id,q);end();$('go').hidden=true}
 if(m.t==='s'&&run){if(m.wave!==wave){const n=WP.findIndex(w=>w.from===m.wave&&m.wave>1);if(n>0){gun=n;reload=0}if(p.hp<=0){p.hp=100;p.x=11.5;p.y=10.5}taken.clear()}
 const vivos=new Set(m.z.map(e=>e.id));if(m.wave===wave)for(const e of z)if(!vivos.has(e.id)){fall.push({...e,die:.45,t:0});beep(90,.3,'square')}
 myN=m.me.n;myK=m.me.k;wave=m.wave;kills=m.kills;pause=m.pause;msg=m.msg;z=m.z;items=m.items.filter(i=>!taken.has(i.id));others.clear();for(const q of m.pl)others.set(q.id,q)}}
 $('mk').onclick=host;$('jn').onclick=join;
+// ---- perfil: fica salvo no aparelho de cada jogador ----
+const num=v=>Math.max(0,Math.floor(+v)||0);
+let perfil={};try{perfil=JSON.parse(localStorage.getItem('nzPerfil'))||{}}catch(e){}
+perfil={id:num(perfil.id)||100000000+rnd(900000000),kills:num(perfil.kills),likes:num(perfil.likes),partidas:num(perfil.partidas)};
+const salva=()=>{try{localStorage.setItem('nzPerfil',JSON.stringify(perfil))}catch(e){}};salva();
+const nivel=k=>Math.floor(Math.sqrt(k/20))+1;
+const limpaPf=q=>({id:num(q?.id),kills:num(q?.kills),likes:num(q?.likes),partidas:num(q?.partidas)});
+const curtiu=new Set(),curtidoPor=new Set();let sala=[],contado=0,ultimo='';
+function ganhaLike(de){if(curtidoPor.has(de))return;curtidoPor.add(de);perfil.likes++;salva();desenhaPerfil()}
+function curtir(id){curtiu.add(id);if(guest)send(guest,{t:'like',to:id});else for(const o of others.values())if(o.conn.pf?.id===id)send(o.conn,{t:'like',de:perfil.id});desenhaPerfil()}
+function cartao(nome,q,outro){const d=document.createElement('div');d.className='card';const h=document.createElement('h2');h.textContent=nome;d.append(h);
+for(const[a,b]of[['Nível',nivel(q.kills)],['ID',q.id],['Curtidas 👍',q.likes],['Abates',q.kills],['Partidas',q.partidas]]){const l=document.createElement('div'),x1=document.createElement('span'),x2=document.createElement('b');x1.textContent=a;x2.textContent=b;l.append(x1,x2);d.append(l)}
+if(outro){const b=document.createElement('button');b.textContent=curtiu.has(q.id)?'Curtido ✓':'👍 Curtir';b.disabled=curtiu.has(q.id);b.onclick=()=>curtir(q.id);d.append(b)}return d}
+function desenhaPerfil(){if($('pf').hidden)return;const chave=JSON.stringify([meuNome,perfil,sala,[...curtiu]]);if(chave===ultimo)return;ultimo=chave;
+$('cards').replaceChildren(cartao(meuNome||'Você',perfil),...sala.map(q=>cartao(q.nome||'Jogador',q.pf,true)))}
+$('pb').onclick=()=>{$('pf').hidden=false;ultimo='';desenhaPerfil()};$('pc').onclick=()=>$('pf').hidden=true;
+// soma os abates ao perfil
+setInterval(()=>{if(myK<contado)contado=0;if(myK>contado){perfil.kills+=myK-contado;contado=myK;salva()}desenhaPerfil()},500);
+// quem está na sala
+setInterval(()=>{if(guest)send(guest,{t:'nome',nome:meuNome,pf:perfil});else{const todos=[...others.values()].filter(o=>o.conn.pf).map(o=>({nome:o.apelido,pf:o.conn.pf}));sala=todos;for(const o of others.values())send(o.conn,{t:'sala',lista:[{nome:meuNome,pf:perfil},...todos.filter(q=>q.pf.id!==o.conn.pf?.id)]})}},1500);
+// se a partida começar, fecha o perfil
+setInterval(()=>{if(run)$('pf').hidden=true},300);
 $('go').onclick=()=>{if(guest)return;start();for(const o of others.values()){o.k=0;o.hp=100;o.x=11.5;o.y=10.5;send(o.conn,{t:'go',dif})}};
 function move(o,dx,dy){const r=.2;if(!wall(o.x+dx+Math.sign(dx)*r,o.y))o.x+=dx;if(!wall(o.x,o.y+dy+Math.sign(dy)*r))o.y+=dy}
 function update(dt){
