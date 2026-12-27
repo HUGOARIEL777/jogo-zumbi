@@ -153,7 +153,7 @@ while(true){if(tx<ty){d=tx;tx+=ex;mx+=sx;side=0}else{d=ty;ty+=ey;my+=sy;side=1}c
 function rel(e){let a=Math.atan2(e.y-p.y,e.x-p.x)-p.a;return Math.atan2(Math.sin(a),Math.cos(a))}
 function shoot(){const w=WP[gun];if(!run||cool>0||reload||p.hp<=0)return;if(!p.am[gun]){reloadGun();return}p.am[gun]--;cool=w.rate;flash=.07;beep(w.f,gun===1?.35:.14,'sawtooth');
 for(let n=0;n<w.pel;n++){const{hit,head}=target((Math.random()-.5)*2*w.spread);
-if(hit){hit.t=.09;const d=head?(hit.k==='B'?w.d*3:999):w.d;if(head){headT=.7;beep(900,.1,'square')}if(guest)send(guest,{t:'hit',id:hit.id,d});else damage(hit,d)}}}
+if(hit){hit.t=.09;const d=head?(hit.k==='B'?w.d*3:hit.k==='g'?w.d*2:999):w.d;if(head){headT=.7;beep(900,.1,'square')}if(guest)send(guest,{t:'hit',id:hit.id,d});else damage(hit,d)}}}
 function look(dy){pitch=Math.max(-H*.35,Math.min(H*.8,pitch-dy*.9))}
 // o que está na mira: f é a altura do tiro no zumbi (0 = pés, 1 = topo)
 function target(off){const P=(W/2)/Math.tan(FOV/2);let hit=null,head=false,best=99;for(const e of z){const d=Math.hypot(e.x-p.x,e.y-p.y);if(d>=best)continue;const size=KIND[e.k].size,a=rel(e),dep=Math.max(.2,d*Math.cos(a)),f=(pitch+P/dep/2)/(P/dep*size*.95),lado=Math.abs(a-off);
