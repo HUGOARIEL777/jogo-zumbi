@@ -67,7 +67,7 @@ const house=(a,b,w,h,t)=>{box(a,b,w,h,t);box(a+1,b+1,w-2,h-2,'.');const mx=a+(w>
 house(3,3,7,6,'1');house(17,3,8,5,'2');house(4,13,6,6,'2');house(18,13,7,6,'1');
 box(12,3,3,4,'3');box(12,15,4,4,'1');box(13,10,2,2,'3');box(21,10,4,1,'4');box(3,11,5,1,'4');
 const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d'),FOV=1.3;
-const others=new Map(),taken=new Set();let guest=null,fall=[],groan=2,dif=1,sel=0,W,H,p,z,items,wave,kills,gun=0,field=[],ft=0,msg='',run=false,last=0,cool=0,reload=0,flash=0,hurt=0,pause=0,Z=[],ac;
+const others=new Map(),taken=new Set();let guest=null,critT=0,fall=[],groan=2,dif=1,sel=0,W,H,p,z,items,wave,kills,gun=0,field=[],ft=0,msg='',run=false,last=0,cool=0,reload=0,flash=0,hurt=0,pause=0,Z=[],ac;
 const cell=(a,b)=>(G[b|0]||[])[a|0]||'3';
 const wall=(a,b)=>cell(a,b)!=='.';
 const cv=(w,h,f)=>{const o=document.createElement('canvas');o.width=w;o.height=h;const q=o.getContext('2d');f(q,(a,b,cw,ch,col)=>{q.fillStyle=col;q.fillRect(a,b,cw,ch)});return o};
@@ -201,7 +201,7 @@ function join(){const k=(prompt('Código da sala')||'').trim().toUpperCase();if(
 peer=new Peer();peer.on('error',()=>leave('Sala não encontrada ou sem conexão.'));
 peer.on('open',()=>{const c=peer.connect(PRE+k);guest=c;c.on('open',()=>{$('go').hidden=true;$('d').textContent=`Você entrou na sala ${k}. Aguarde o dono começar.`});c.on('data',receive);c.on('close',()=>leave('A sala foi fechada ou está cheia.'))})}
 function receive(m){if(m.t==='go'){setD(m.dif);start();wave=0;z=[];items=[];taken.clear()}
-if(m.t==='hurt'&&run){p.hp=Math.max(0,p.hp-m.d);hurt=.35;beep(70,.25,'square')}
+if(m.t==='hurt'&&run){p.hp=Math.max(0,p.hp-m.d);hurt=.35;if(m.crit)critT=.9;beep(70,.25,'square')}
 if(m.t==='over'){end();$('go').hidden=true}
 if(m.t==='s'&&run){if(m.wave!==wave){const n=WP.findIndex(w=>w.from===m.wave&&m.wave>1);if(n>0){gun=n;reload=0}if(p.hp<=0){p.hp=100;p.x=11.5;p.y=10.5}taken.clear()}
 const vivos=new Set(m.z.map(e=>e.id));if(m.wave===wave)for(const e of z)if(!vivos.has(e.id)){fall.push({...e,die:.45,t:0});beep(90,.3,'square')}
@@ -213,7 +213,7 @@ function update(dt){
 p.a+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*2.4*dt;
 let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-mv.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+mv.x;
 const l=Math.max(1,Math.hypot(f,s)),v=p.hp>0?2.4*dt/l:0;move(p,(Math.cos(p.a)*f-Math.sin(p.a)*s)*v,(Math.sin(p.a)*f+Math.cos(p.a)*s)*v);
-cool-=dt;flash-=dt;hurt-=dt;pause-=dt;
+cool-=dt;flash-=dt;hurt-=dt;critT-=dt;pause-=dt;
 if(reload){reload-=dt;if(reload<=0){reload=0;const n=Math.min(WP[gun].max-p.am[gun],p.res[gun]);p.am[gun]+=n;p.res[gun]-=n}}
 if(firing||keys.Space)shoot();
 fall=fall.filter(e=>(e.die-=dt)>0);
@@ -222,7 +222,8 @@ ft-=dt;if(ft<=0){ft=.25;flow()}
 if(!guest&&pause<=0)for(const e of z){e.t-=dt;e.cd-=dt;const alvos=[p,...others.values()].filter(o=>o.hp>0);if(!alvos.length)break;const o=alvos.reduce((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)<Math.hypot(b.x-e.x,b.y-e.y)?a:b);const d=Math.hypot(o.x-e.x,o.y-e.y),reach=e.k==='B'?1.1:.7;
 if(d>reach){let gx=o.x,gy=o.y;const cx=e.x|0,cy=e.y|0;if(d>1.2){let best=field[cy]?.[cx]??999;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const v=field[cy+b]?.[cx+a]??999;if(v<best){best=v;gx=cx+a+.5;gy=cy+b+.5}}}
 const a=Math.atan2(gy-e.y,gx-e.x),q=e.s*dt;move(e,Math.cos(a)*q,Math.sin(a)*q)}
-else if(e.cd<=0){e.cd=1;const dano=Math.round((e.k==='B'?30:e.k==='g'?18:10)*[.6,1,1.4][dif]);if(o===p){p.hp-=dano;hurt=.35;beep(70,.25,'square')}else{o.hp-=dano;send(o.conn,{t:'hurt',d:dano})}}}
+else if(e.cd<=0){e.cd=1;// Errante: dano sorteado por dificuldade, com 15% de crítico (dobro)
+const crit=e.k==='c'&&Math.random()<.15,[min,max]=[[1,2],[2,3],[8,10]][dif];const dano=e.k==='c'?(min+rnd(max-min+1))*(crit?2:1):Math.round((e.k==='B'?30:e.k==='g'?18:10)*[.6,1,1.4][dif]);if(o===p){p.hp-=dano;hurt=.35;if(crit)critT=.9;beep(70,.25,'square')}else{o.hp-=dano;send(o.conn,{t:'hurt',d:dano,crit})}}}
 items=items.filter(i=>{if(p.hp<=0||Math.hypot(i.x-p.x,i.y-p.y)>.6)return true;if(guest){taken.add(i.id);send(guest,{t:'take',id:i.id})}if(i.k==='v')p.hp=Math.min(100,p.hp+35);else{p.res[1]+=12;p.res[2]+=60}beep(700,.12,'sine');return false});
 if(p.hp<=0)p.hp=0;
 if(guest){send(guest,{t:'p',x:p.x,y:p.y,a:p.a,hp:p.hp},true);return}
@@ -260,6 +261,7 @@ const m=3.5;x.fillStyle='rgba(0,0,0,.6)';x.fillRect(10,40,MW*m,MH*m);x.fillStyle
 const dot=(o,col,s=3)=>{x.fillStyle=col;x.fillRect(10+o.x*m-s/2,40+o.y*m-s/2,s,s)};items.forEach(i=>dot(i,'#ffd35a'));others.forEach(o=>o.hp>0&&dot(o,'#4ab8ff',4));z.forEach(e=>dot(e,'#ff6b5e',e.k==='B'?7:3));dot(p,'#fff',4);x.strokeStyle='#fff';x.beginPath();x.moveTo(10+p.x*m,40+p.y*m);x.lineTo(10+p.x*m+Math.cos(p.a)*8,40+p.y*m+Math.sin(p.a)*8);x.stroke();
 const boss=z.find(e=>e.k==='B');if(boss){x.fillStyle='#000a';x.fillRect(W*.2,H*.17,W*.6,8);x.fillStyle='#c56bff';x.fillRect(W*.2,H*.17,W*.6*Math.max(0,boss.hp/boss.full),8)}
 if(hurt>0){x.fillStyle=`rgba(255,40,30,${hurt})`;x.fillRect(0,0,W,H)}
+if(critT>0){x.fillStyle='#ffd35a';x.textAlign='center';x.font=`800 ${24*u}px system-ui`;x.fillText('GOLPE CRÍTICO!',W/2,H*.42)}
 x.fillStyle='#b6f36a';x.textAlign='center';x.font=`800 ${19*u}px system-ui`;if(pause>0)x.fillText(msg,W/2,H*.3,W*.9);else if(reload)x.fillText('Recarregando',W/2,H*.62);else if(p.hp<=0)x.fillText('Você caiu. Volta na próxima onda',W/2,H*.62,W*.9);else if(!p.am[gun])x.fillText(p.res[gun]?'Recarregue!':'Sem munição! Troque de arma',W/2,H*.62,W*.9);
 $('hp').textContent='Vida '+p.hp;$('wv').textContent=`Onda ${wave} · ${kills}`;$('am').textContent=`${WP[gun].n} ${p.am[gun]}/${p.res[gun]===1/0?'∞':p.res[gun]}`}
 p={x:11.5,y:10.5,a:0,hp:100,am:[12,6,30],res:[1/0,24,90]};z=[{x:15.5,y:9.5,k:'c',t:0}];items=[];wave=1;kills=0;
