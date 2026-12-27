@@ -382,7 +382,7 @@ const po=K?(e.cd>.6?4:(frame+(e.n||0))%4):0;
 const img=K?(e.t>0?K.flash[po]:K.img[po][sh]):SP[e.k][e.sz&&e.k==='lamp'?0:sh];
 const size=K?K.size:e.sz||.35,th=P/dep*size*(K?.95:1)*(e.die!=null?Math.max(.12,e.die/.45):1),tw=P/dep*size*(K?.95:1)*img.width/img.height*(e.die!=null?1+(1-e.die/.45)*.6:1),foot=h+P/dep/2,l=cx-tw/2;
 for(let i=Math.max(0,Math.floor(l/2)*2);i<Math.min(W,l+tw);i+=2){const sx=(i-l)/tw*img.width;if(Z[i]>dep&&sx>=0&&sx<img.width)x.drawImage(img,sx,0,1,img.height,i,foot-th,2,th)}}
-const vg=x.createRadialGradient(W/2,cy,W*.3,W/2,cy,H*.65);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.7)');x.fillStyle=vg;x.fillRect(0,0,W,H);
+const vg=x.createRadialGradient(W/2,cy,Math.hypot(W,H)*.3,W/2,cy,Math.hypot(W,H)*.6);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.7)');x.fillStyle=vg;x.fillRect(0,0,W,H);
 // arma
 const walking=mv.x||mv.y||keys.KeyW||keys.ArrowUp,bob=Math.sin(performance.now()/110)*(walking?6:1.5)*u,gx=W*.5+bob/2,gy=H+Math.abs(bob)+(reload?50*u:0)+(flash>0?14*u:0);
 const F=(a,b,w,t,col)=>{x.fillStyle=tom(perfil.arma|0,col);x.fillRect(gx+a*u,gy+b*u,w*u,t*u)},top=[-150,-185,-180][gun];
