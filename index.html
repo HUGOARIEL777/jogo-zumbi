@@ -170,11 +170,11 @@ tree:shades(cv(64,96,(q,R)=>{q.strokeStyle='#2b2019';q.lineCap='round';const br=
 lamp:shades(cv(64,96,(q,R)=>{const g=q.createRadialGradient(32,14,2,32,14,30);g.addColorStop(0,'rgba(255,220,130,.9)');g.addColorStop(1,'rgba(255,220,130,0)');q.fillStyle=g;q.fillRect(0,0,64,48);R(30,16,4,80,'#1c1f26');R(24,8,16,9,'#ffe9a8')})),
 car:shades(cv(96,64,(q,R)=>{R(6,34,84,20,'#5a2e2a');R(22,16,48,20,'#6e3a32');R(27,20,17,13,'#1d2a3a');R(48,20,17,13,'#1d2a3a');for(const a of[22,74]){q.fillStyle='#0c0c0e';q.beginPath();q.arc(a,54,10,0,7);q.fill()}R(8,39,7,5,'#d8c56a')}))};
 const PROPS=[['tree',2,2,1.5],['tree',26,9,1.4],['tree',11,20,1.6],['lamp',11,8,1.5],['lamp',16,13,1.5],['lamp',26,2,1.5],['lamp',2,20,1.5],['car',17,10,.55],['car',9,10,.55],['car',26,18,.55]].map(([k,a,b,sz])=>({k,x:a+.5,y:b+.5,sz}));
-// skins do cofre: nv = nível que libera
-const SKINS=[{n:'Recruta',nv:1,c:'#2f86d6',p:'#26304a',h:'#3a2a1c'},{n:'Guarda da mata',nv:1,c:'#4f7a32',p:'#3b3524',h:'#1c1a12'},
-{n:'Vigia noturno',nv:2,c:'#262b36',p:'#14171e',h:'#c9d2e0',m:'#b6f36a'},{n:'Brasa',nv:3,c:'#c4432b',p:'#2a1512',h:'#ff9a2e',m:'#2a1512'},{n:'Rei da noite',nv:5,c:'#e0b32e',p:'#4a2a68',h:'#f7e27a',m:'#4a2a68',coroa:1}];
-const ARMAS=[{n:'Aço',nv:1},{n:'Selva',nv:1,t:['#566b36','#7d9450','#2c3620','#8a6a3a','#5e4626']},{n:'Neon',nv:2,t:['#1f8fa8','#4ff0ff','#14303c','#2a2f4a','#1a1d30']},
-{n:'Lava',nv:3,t:['#9c2f1f','#ff8a2a','#3a1410','#2b2024','#1c1418']},{n:'Ouro',nv:5,t:['#c79a22','#ffe680','#6e5210','#8a2430','#5e1620']}];
+// skins do cofre: preco em moedas (1 moeda por zumbi abatido)
+const SKINS=[{n:'Recruta',preco:0,c:'#2f86d6',p:'#26304a',h:'#3a2a1c'},{n:'Guarda da mata',preco:30,c:'#4f7a32',p:'#3b3524',h:'#1c1a12'},
+{n:'Vigia noturno',preco:80,c:'#262b36',p:'#14171e',h:'#c9d2e0',m:'#b6f36a'},{n:'Brasa',preco:150,c:'#c4432b',p:'#2a1512',h:'#ff9a2e',m:'#2a1512'},{n:'Rei da noite',preco:300,c:'#e0b32e',p:'#4a2a68',h:'#f7e27a',m:'#4a2a68',coroa:1}];
+const ARMAS=[{n:'Aço',preco:0},{n:'Selva',preco:30,t:['#566b36','#7d9450','#2c3620','#8a6a3a','#5e4626']},{n:'Neon',preco:80,t:['#1f8fa8','#4ff0ff','#14303c','#2a2f4a','#1a1d30']},
+{n:'Lava',preco:150,t:['#9c2f1f','#ff8a2a','#3a1410','#2b2024','#1c1418']},{n:'Ouro',preco:300,t:['#c79a22','#ffe680','#6e5210','#8a2430','#5e1620']}];
 const tom=(i,col)=>{const t=ARMAS[i]?.t;if(!t)return col;const g=[['#5a6272','#4b5260','#59606f','#3d424e'],['#7b8597','#737c8e'],['#2a2e38','#232730'],['#8a5a32'],['#5e3b20']].findIndex(l=>l.includes(col));return g<0?col:t[g]};
 const boneco=k=>cv(64,96,(q,R)=>{R(20,56,10,38,k.p);R(34,56,10,38,k.p);R(16,26,32,34,k.c);R(8,28,9,26,k.c);R(47,28,9,26,k.c);R(22,6,20,21,'#d9a67e');R(20,3,24,8,k.h);R(27,15,3,3,'#111');R(35,15,3,3,'#111');R(26,40,12,7,'#222');
 if(k.m)R(22,19,20,8,k.m);if(k.coroa){R(21,0,22,4,'#ffe680');for(const a of[21,30,39])R(a,-1,4,2,'#ffe680')}});
@@ -282,12 +282,14 @@ $('mk').onclick=host;$('jn').onclick=join;
 // ---- perfil: fica salvo no aparelho de cada jogador ----
 const num=v=>Math.max(0,Math.floor(+v)||0);
 let perfil={};try{perfil=JSON.parse(localStorage.getItem('nzPerfil'))||{}}catch(e){}
-perfil={id:num(perfil.id)||100000000+rnd(900000000),kills:num(perfil.kills),likes:num(perfil.likes),partidas:num(perfil.partidas),skin:num(perfil.skin),arma:num(perfil.arma)};
+perfil={id:num(perfil.id)||100000000+rnd(900000000),kills:num(perfil.kills),likes:num(perfil.likes),partidas:num(perfil.partidas),gasto:num(perfil.gasto),donas:num(perfil.donas),skin:num(perfil.skin),arma:num(perfil.arma)};
 if(location.hash==='#id1')perfil.id=1; // link do dono: abrir uma vez grava o ID 1 neste aparelho
 let nuvem=()=>{};
-const salva=()=>{try{localStorage.setItem('nzPerfil',JSON.stringify(perfil))}catch(e){}nuvem()};salva();
+const bit=(tipo,i)=>1<<(tipo==='skin'?i:8+i),tem=(tipo,i)=>{const k=(tipo==='skin'?SKINS:ARMAS)[i];return!!k&&(!k.preco||!!(perfil.donas&bit(tipo,i)))};
+const moedas=()=>Math.max(0,(perfil.kills|0)-(perfil.gasto|0));
+const salva=()=>{for(const t of['skin','arma'])if(!tem(t,perfil[t]|0))perfil[t]=0;try{localStorage.setItem('nzPerfil',JSON.stringify(perfil))}catch(e){}nuvem()};salva();
 const nivel=k=>Math.floor(Math.sqrt(k/20))+1;
-const limpaPf=q=>({id:num(q?.id),kills:num(q?.kills),likes:num(q?.likes),partidas:num(q?.partidas),skin:num(q?.skin),arma:num(q?.arma)});
+const limpaPf=q=>({id:num(q?.id),kills:num(q?.kills),likes:num(q?.likes),partidas:num(q?.partidas),gasto:num(q?.gasto),donas:num(q?.donas),skin:num(q?.skin),arma:num(q?.arma)});
 const curtiu=new Set(),curtidoPor=new Set();let sala=[],contado=0,ultimo='';
 function ganhaLike(de){if(curtidoPor.has(de))return;curtidoPor.add(de);perfil.likes++;salva();desenhaPerfil()}
 function curtir(id){curtiu.add(id);if(guest)send(guest,{t:'like',to:id});else for(const o of others.values())if(o.conn.pf?.id===id)send(o.conn,{t:'like',de:perfil.id});desenhaPerfil()}
@@ -321,20 +323,20 @@ try{const ref=db.collection('perfis').doc(u.uid),snap=await ref.get({source:'ser
 let dono='';try{dono=localStorage.getItem('nzDono')||''}catch(e){}
 if(auth.currentUser?.uid!==u.uid)return;
 const meu=!dono||dono===u.uid; // o progresso deste aparelho só junta com a própria conta
-if(n){const c=limpaPf(n),maior=k=>meu?Math.max(c[k],perfil[k]):c[k];perfil={id:meu&&perfil.id===1?1:c.id||perfil.id,kills:maior('kills'),likes:maior('likes'),partidas:maior('partidas'),skin:c.skin,arma:c.arma};meuNome=limpa(n.nome)||meuNome}
+if(n){const c=limpaPf(n),maior=k=>meu?Math.max(c[k],perfil[k]):c[k];perfil={id:meu&&perfil.id===1?1:c.id||perfil.id,kills:maior('kills'),likes:maior('likes'),partidas:maior('partidas'),skin:c.skin,arma:c.arma,gasto:meu?Math.max(c.gasto,perfil.gasto|0):c.gasto,donas:meu?c.donas|perfil.donas:c.donas};meuNome=limpa(n.nome)||meuNome}
 else if(!meu){perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};meuNome=''}
 try{localStorage.setItem('nzDono',u.uid);localStorage.setItem('nzNome',meuNome)}catch(e){}
 doc=ref;mostraNome();salva();aviso('Conta conectada. Seu perfil está salvo.')}
 catch(e){aviso('Não deu para carregar da nuvem. Recarregue o jogo.')}})}
 // ---- cofre ----
 let aba='skin';
-function desenhaCofre(){const nv=nivel(perfil.kills),lista=aba==='skin'?SKINS:ARMAS;$('ci').textContent=`Seu nível: ${nv}. Mate zumbis para liberar mais.`;
+function desenhaCofre(){const saldo=moedas(),lista=aba==='skin'?SKINS:ARMAS;$('ci').textContent=`Você tem ${saldo} moedas 🪙. Cada zumbi abatido vale 1.`;
 $('tp').setAttribute('aria-pressed',aba==='skin');$('ta').setAttribute('aria-pressed',aba==='arma');
-$('sk').replaceChildren(...lista.map((k,i)=>{const d=document.createElement('div'),livre=nv>=k.nv,eq=(perfil[aba]|0)===i;d.className='it'+(eq?' eq':'')+(livre?'':' trava');
+$('sk').replaceChildren(...lista.map((k,i)=>{const d=document.createElement('div'),livre=tem(aba,i),eq=(perfil[aba]|0)===i;d.className='it'+(eq?' eq':'')+(livre?'':' trava');
 const c=document.createElement('canvas');c.width=64;c.height=96;const q=c.getContext('2d');
 if(aba==='skin')q.drawImage(boneco(k),0,0);else{const R=(a,b,w,h,col)=>{q.fillStyle=tom(i,col);q.fillRect(a,b,w,h)};R(27,4,10,34,'#5a6272');R(27,4,3,34,'#7b8597');R(20,38,24,30,'#59606f');R(20,38,5,30,'#737c8e');R(40,48,14,26,'#2a2e38');R(24,68,16,14,'#8a5a32');R(26,82,13,12,'#5e3b20')}
-const n=document.createElement('b');n.textContent=k.n;const b=document.createElement('button');b.textContent=!livre?`Nível ${k.nv} 🔒`:eq?'Equipado ✓':'Equipar';b.disabled=!livre||eq;
-b.onclick=()=>{perfil[aba]=i;salva();desenhaCofre()};d.append(c,n,b);return d}))}
+const n=document.createElement('b');n.textContent=k.n;const b=document.createElement('button');b.textContent=!livre?`${k.preco} 🪙`:eq?'Equipado ✓':'Equipar';b.disabled=livre?eq:saldo<k.preco;
+b.onclick=()=>{if(!tem(aba,i)){if(moedas()<k.preco||!confirm(`Comprar ${k.n} por ${k.preco} moedas?`))return;perfil.gasto=(perfil.gasto|0)+k.preco;perfil.donas|=bit(aba,i)}perfil[aba]=i;salva();desenhaCofre()};d.append(c,n,b);return d}))}
 $('cb').onclick=()=>{$('cf').hidden=false;desenhaCofre()};$('cc').onclick=()=>$('cf').hidden=true;
 $('tp').onclick=()=>{aba='skin';desenhaCofre()};$('ta').onclick=()=>{aba='arma';desenhaCofre()};
 // ---- tela cheia e deitado (precisa de um toque; no iPhone o jogo só gira) ----
