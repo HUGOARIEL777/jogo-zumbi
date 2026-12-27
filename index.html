@@ -65,6 +65,16 @@ p{margin:0;max-width:34ch;line-height:1.5}
 .it{width:112px;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #485066;border-radius:8px;background:#151b26;padding:6px;font-size:12px;text-align:center}
 .it.eq{border-color:var(--acc)}.it canvas{width:64px;height:96px}.it.trava canvas{filter:brightness(.35)}
 #cf .it button{width:100%;padding:6px 2px}#cf button:disabled{opacity:.55}
+/* cofre e perfil cabem na tela sem rolar; Voltar fica sempre no canto */
+#cf,#pf{overflow:hidden}
+#ov:has(~ #cf:not([hidden])),#ov:has(~ #pf:not([hidden])){visibility:hidden}
+#cf #cc,#pf #pc{position:absolute;top:10px;left:14px;z-index:6;background:var(--fg);color:var(--bg)}
+.rot #cf #cc,.rot #pf #pc{left:30px}
+#sk,#cards{flex-wrap:nowrap;width:100%;max-width:640px}
+.it{flex:1 1 0;min-width:0;width:auto}
+.it canvas{width:48px;height:72px}
+.card{flex:1 1 0;min-width:0;max-width:200px;width:auto;padding:8px}
+#cards .card div{flex-wrap:wrap;gap:0 6px}
 </style>
 <div id="g">
 <canvas id="c"></canvas>
@@ -85,8 +95,8 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <b id="zn"></b><p id="zi"></p>
 <div class="row"><button id="zp" aria-label="Zumbi anterior">‹</button><button id="zx" aria-label="Próximo zumbi">›</button></div></div>
 </div>
-<div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">Voltar</button></div>
-<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="cards"></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="pc">Voltar</button></div></div>
+<div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">← Voltar</button></div>
+<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="cards"></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="pc">← Voltar</button></div></div>
 </div>
 <script>
 // bairro: . rua, 1 tijolo, 2 madeira, 3 concreto, 4 cerca
