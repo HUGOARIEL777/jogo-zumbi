@@ -116,10 +116,10 @@ q.restore();
 if(kind==='B')for(const a of[36,92]){poly([[a-14,66],[a,44],[a+4,60],[a+12,50],[a+14,70]],'#6a6f7c')}
 for(const[a,b,r]of[[72,104,7],[78,112,4],[55,68,4]])E(a,b,r,r*1.3,'rgba(125,12,12,.8)');
 q.restore()})}
-const KIND={c:{n:'Errante',i:'Lento e insistente. Vem em grupo.',hp:3,s:.9,size:1,col:['#8fb86a','#6b4a3a','#2d3550']},
-r:{n:'Corredor',i:'Frágil, mas muito rápido. Aparece na onda 2.',hp:2,s:1.9,size:.9,col:['#c2c8a6','#8a2f2f','#33333b']},
-g:{n:'Brutamontes',i:'Aguenta muito tiro. Aparece na onda 3.',hp:9,s:.6,size:1.3,col:['#6f9a78','#4d5c30','#3d2c1e']},
-B:{n:'O Coveiro',i:'Chefão a cada 5 ondas. Guarde a escopeta.',hp:60,s:.8,size:1.9,col:['#a98ac9','#43205a','#1d1430']}};
+const KIND={c:{n:'Errante',i:'Lento e insistente. Vem em grupo.',hp:8,s:.9,size:1,col:['#8fb86a','#6b4a3a','#2d3550']},
+r:{n:'Corredor',i:'Frágil, mas muito rápido. Aparece na onda 2.',hp:5,s:1.9,size:.9,col:['#c2c8a6','#8a2f2f','#33333b']},
+g:{n:'Brutamontes',i:'Aguenta muito tiro. Aparece na onda 3.',hp:24,s:.6,size:1.3,col:['#6f9a78','#4d5c30','#3d2c1e']},
+B:{n:'O Coveiro',i:'Chefão a cada 5 ondas. Guarde a escopeta.',hp:150,s:.8,size:1.9,col:['#a98ac9','#43205a','#1d1430']}};
 for(const k in KIND){const t=KIND[k];t.img=[0,1,2,3,4].map(f=>shades(zumbi(k,...t.col,f)));t.flash=[0,1,2,3,4].map(f=>zumbi(k,...t.col,f,true))}
 const SP={v:shades(cv(32,32,(q,R)=>{R(4,8,24,22,'#f0f0ee');R(12,4,8,4,'#999');R(13,12,6,14,'#d9362c');R(9,16,14,6,'#d9362c')})),
 pl:shades(cv(64,96,(q,R)=>{R(20,56,10,38,'#26304a');R(34,56,10,38,'#26304a');R(16,26,32,34,'#2f86d6');R(8,28,9,26,'#2f86d6');R(47,28,9,26,'#2f86d6');R(22,6,20,21,'#d9a67e');R(20,3,24,8,'#3a2a1c');R(27,15,3,3,'#111');R(35,15,3,3,'#111');R(26,40,12,7,'#222')})),
@@ -137,7 +137,7 @@ function size(){rot=matchMedia('(pointer:coarse)').matches&&innerHeight>innerWid
 addEventListener('resize',size);size();
 function beep(f,d,type){try{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(30,ac.currentTime+d);g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 function free(){for(let i=0;i<500;i++){const a=(1+rnd(MW-2))+.5,b=(1+rnd(MH-2))+.5;if(!wall(a,b)&&Math.hypot(a-p.x,b-p.y)>7)return{x:a,y:b}}return{x:26.5,y:20.5}}
-function spawn(k){const t=KIND[k],hp=k==='B'?t.hp+(wave-5)*4:t.hp;z.push({...free(),n:rnd(4),k,hp,full:hp,s:(t.s+Math.min(wave*.05,.5)+Math.random()*.2)*[.75,1,1.2][dif],t:0,cd:0})}
+function spawn(k){const t=KIND[k],hp=k==='B'?t.hp+(wave-5)*10:t.hp+(wave>3?wave-3:0);z.push({...free(),n:rnd(4),k,hp,full:hp,s:(t.s+Math.min(wave*.05,.5)+Math.random()*.2)*[.75,1,1.2][dif],t:0,cd:0})}
 function next(){wave++;z=[];fall=[];const n=4+wave*2+others.size*3;for(let i=0;i<n;i++)spawn(wave>2&&i%5===0?'g':wave>1&&i%3===0?'r':'c');
 if(wave%5===0)spawn('B');items=[{...free(),k:'v'},{...free(),k:'m'},{...free(),k:'m'}];
 msg='Onda '+wave;const novo=WP.findIndex(w=>w.from===wave&&wave>1);if(novo>0){gun=novo;reload=0;msg+=' · '+WP[novo].n+' liberada!'}if(wave%5===0)msg='Onda '+wave+' · O CHEFÃO chegou!';pause=2.2}
