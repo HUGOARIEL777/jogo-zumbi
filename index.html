@@ -2,6 +2,9 @@
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0;height:100%}[hidden]{display:none!important}</style>
 <title>Noite Sombria</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <meta name="claude:search" content="Jogo de sobrevivência em primeira pessoa contra ondas de zumbis em um bairro abandonado, com três armas e chefão, jogável no celular ou no teclado. Visual de labirinto 3D retrô à noite, com mira, munição, vida e recorde.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -50,6 +53,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 #pf button{font:700 14px system-ui;color:var(--fg);background:#1c2330;border:1px solid #485066;border-radius:8px;padding:8px 18px}
 #pf .card button{width:100%;margin-top:8px}
 #pf button:disabled{opacity:.5}
+#pf p{margin:0;font-size:13px;text-align:center}
 </style>
 <div id="g">
 <canvas id="c"></canvas>
@@ -69,7 +73,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <b id="zn"></b><p id="zi"></p>
 <div class="row"><button id="zp" aria-label="Zumbi anterior">‹</button><button id="zx" aria-label="Próximo zumbi">›</button></div></div>
 </div>
-<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="cards"></div><button id="pc">Voltar</button></div>
+<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="cards"></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="pc">Voltar</button></div></div>
 </div>
 <script>
 // bairro: . rua, 1 tijolo, 2 madeira, 3 concreto, 4 cerca
@@ -160,7 +164,7 @@ const placar=()=>[{n:myN,k:myK,eu:true},...[...others.values()].map(o=>({n:o.n,k
 const limpa=t=>{const n=String(t??'').replace(/\s+/g,' ').trim();return[...n].slice(0,20).join('')};
 let meuNome='';try{meuNome=limpa(localStorage.getItem('nzNome'))}catch(e){}
 const mostraNome=()=>$('nm').textContent=meuNome?`Nome: ${meuNome} ✎`:'Colocar meu nome ✎';mostraNome();
-$('nm').onclick=()=>{const t=prompt('Seu nome (até 20 caracteres)',meuNome);if(t===null)return;meuNome=limpa(t);try{localStorage.setItem('nzNome',meuNome)}catch(e){}mostraNome();if(guest)send(guest,{t:'nome',nome:meuNome})};
+$('nm').onclick=()=>{const t=prompt('Seu nome (até 20 caracteres)',meuNome);if(t===null)return;meuNome=limpa(t);try{localStorage.setItem('nzNome',meuNome)}catch(e){}mostraNome();nuvem();if(guest)send(guest,{t:'nome',nome:meuNome})};
 function end(){run=false;let best=0;try{best=+localStorage.getItem('nz2')||0;if(myK>best)localStorage.setItem('nz2',myK)}catch(e){}
 lobby('Você caiu',others.size?`Onda ${wave}. `+placar().map((q,i)=>`${i+1}º ${q.nome}: ${q.k}`).join(' · '):`Onda ${wave}, ${myK} zumbis derrubados. Recorde: ${Math.max(best,myK)}.`,'Jogar de novo');$('ov').hidden=false}
 function reloadGun(){const w=WP[gun];if(run&&!reload&&p.am[gun]<w.max&&p.res[gun]>0){reload=gun===1?1.4:1.1;beep(300,.15,'triangle')}}
@@ -245,7 +249,8 @@ const num=v=>Math.max(0,Math.floor(+v)||0);
 let perfil={};try{perfil=JSON.parse(localStorage.getItem('nzPerfil'))||{}}catch(e){}
 perfil={id:num(perfil.id)||100000000+rnd(900000000),kills:num(perfil.kills),likes:num(perfil.likes),partidas:num(perfil.partidas)};
 if(location.hash==='#id1')perfil.id=1; // link do dono: abrir uma vez grava o ID 1 neste aparelho
-const salva=()=>{try{localStorage.setItem('nzPerfil',JSON.stringify(perfil))}catch(e){}};salva();
+let nuvem=()=>{};
+const salva=()=>{try{localStorage.setItem('nzPerfil',JSON.stringify(perfil))}catch(e){}nuvem()};salva();
 const nivel=k=>Math.floor(Math.sqrt(k/20))+1;
 const limpaPf=q=>({id:num(q?.id),kills:num(q?.kills),likes:num(q?.likes),partidas:num(q?.partidas)});
 const curtiu=new Set(),curtidoPor=new Set();let sala=[],contado=0,ultimo='';
@@ -263,6 +268,29 @@ setInterval(()=>{if(myK<contado)contado=0;if(myK>contado){perfil.kills+=myK-cont
 setInterval(()=>{if(guest)send(guest,{t:'nome',nome:meuNome,pf:perfil});else{const todos=[...others.values()].filter(o=>o.conn.pf).map(o=>({nome:o.apelido,pf:o.conn.pf}));sala=todos;for(const o of others.values())send(o.conn,{t:'sala',lista:[{nome:meuNome,pf:perfil},...todos.filter(q=>q.pf.id!==o.conn.pf?.id)]})}},1500);
 // se a partida começar, fecha o perfil
 setInterval(()=>{if(run)$('pf').hidden=true},300);
+// ---- conta Google (Firebase): guarda o perfil na nuvem ----
+if(window.firebase){
+firebase.initializeApp({apiKey:"AIzaSyBiuV-RzTD0Oiwvm0I3ZxFHCuNvsUcKWBY",authDomain:"noite-sombria-63714.firebaseapp.com",projectId:"noite-sombria-63714",storageBucket:"noite-sombria-63714.firebasestorage.app",messagingSenderId:"456245068465",appId:"1:456245068465:web:143253a630d9c83088d890"});
+const auth=firebase.auth(),db=firebase.firestore();let doc=null,espera=0,logado=false;
+const aviso=t=>$('cs').textContent=t;
+// só grava depois de ter lido a nuvem, para não apagar o que já estava salvo
+nuvem=()=>{if(!doc)return;clearTimeout(espera);const d=doc;espera=setTimeout(()=>d.set({...perfil,nome:meuNome}).catch(()=>aviso('Não deu para salvar na nuvem.')),1500)};
+$('gl').hidden=false;
+$('gl').onclick=()=>{if(logado){auth.signOut();return}auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>aviso('Não deu para entrar. Abra no Chrome e tente de novo. ('+e.code+')'))};
+auth.onAuthStateChanged(async u=>{
+if(!u){doc=null;clearTimeout(espera);$('gl').textContent='Entrar com Google';
+if(logado){logado=false;perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};meuNome='';try{localStorage.removeItem('nzDono');localStorage.removeItem('nzNome')}catch(e){}mostraNome();salva();aviso('Você saiu. Seu perfil continua salvo na conta.')}
+else aviso('Entre para não perder seu perfil.');return}
+logado=true;$('gl').textContent='Sair da conta';aviso('Carregando seu perfil…');
+try{const ref=db.collection('perfis').doc(u.uid),snap=await ref.get({source:'server'}),n=snap.exists?snap.data():null;
+let dono='';try{dono=localStorage.getItem('nzDono')||''}catch(e){}
+if(auth.currentUser?.uid!==u.uid)return;
+const meu=!dono||dono===u.uid; // o progresso deste aparelho só junta com a própria conta
+if(n){const c=limpaPf(n),maior=k=>meu?Math.max(c[k],perfil[k]):c[k];perfil={id:meu&&perfil.id===1?1:c.id||perfil.id,kills:maior('kills'),likes:maior('likes'),partidas:maior('partidas')};meuNome=limpa(n.nome)||meuNome}
+else if(!meu){perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};meuNome=''}
+try{localStorage.setItem('nzDono',u.uid);localStorage.setItem('nzNome',meuNome)}catch(e){}
+doc=ref;mostraNome();salva();aviso('Conta conectada. Seu perfil está salvo.')}
+catch(e){aviso('Não deu para carregar da nuvem. Recarregue o jogo.')}})}
 $('go').onclick=()=>{if(guest)return;start();for(const o of others.values()){o.k=0;o.hp=100;o.x=11.5;o.y=10.5;send(o.conn,{t:'go',dif})}};
 function move(o,dx,dy){const r=.2;if(!wall(o.x+dx+Math.sign(dx)*r,o.y))o.x+=dx;if(!wall(o.x,o.y+dy+Math.sign(dy)*r))o.y+=dy}
 function update(dt){
