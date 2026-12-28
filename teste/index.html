@@ -121,7 +121,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 // versão de teste (pasta /teste/): dados e salas separados. Na versão principal isto não faz nada.
 const TESTE=location.pathname.includes('/teste/');
 const localStorage=TESTE?{getItem:k=>window.localStorage.getItem('teste-'+k),setItem:(k,v)=>window.localStorage.setItem('teste-'+k,v),removeItem:k=>window.localStorage.removeItem('teste-'+k)}:{getItem:k=>window.localStorage.getItem(k),setItem:(k,v)=>window.localStorage.setItem(k,v),removeItem:k=>window.localStorage.removeItem(k)};
-if(TESTE){document.querySelectorAll('link[rel=manifest],link[rel=icon]').forEach(l=>l.remove());document.getElementById('ov').insertAdjacentHTML('beforeend','<b style="position:absolute;left:14px;top:12px;background:#ff6b5e;color:#0d1117;padding:4px 10px;border-radius:6px">VERSÃO DE TESTE</b>')}
+if(TESTE){document.querySelectorAll('link[rel=manifest],link[rel=icon]').forEach(l=>l.remove());document.getElementById('tc').insertAdjacentHTML('beforeend','<b style="display:inline-block;margin-top:4px;background:#ff6b5e;color:#0d1117;padding:2px 8px;border-radius:6px;font-size:11px">VERSÃO DE TESTE</b>')}
 // bairro: . rua, 1 tijolo, 2 madeira, 3 concreto, 4 cerca
 const MW=28,MH=22,G=[...Array(MH)].map((_,y)=>[...Array(MW)].map((_,x)=>x&&y&&x<MW-1&&y<MH-1?'.':'3'));
 const box=(a,b,w,h,t)=>{for(let y=b;y<b+h;y++)for(let i=a;i<a+w;i++)G[y][i]=t};
