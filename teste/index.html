@@ -46,6 +46,9 @@ p{margin:0;max-width:34ch;line-height:1.5}
 @media (orientation:portrait) and (pointer:fine){#ov{flex-direction:column;gap:12px}}
 #pf{position:absolute;inset:0;z-index:5;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:10px 16px;background:radial-gradient(circle at 50% 30%,#33224a,#0d1117 75%)}
 .rot #pf{padding:10px 34px}
+#pfl{display:flex;align-items:center;justify-content:center;gap:24px;width:100%;max-width:700px;min-height:0}
+#pfb{width:180px;height:260px;max-height:68vh;flex:0 1 auto;object-fit:contain}
+.rot #pfb{max-height:68vw}#pfb[hidden]{display:none}
 #cards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .card{width:200px;border:1px solid #485066;border-radius:8px;background:#151b26;padding:10px 12px;font-size:13px;font-variant-numeric:tabular-nums}
 .card h2{margin:0;font-size:17px;color:var(--acc);overflow-wrap:anywhere}
@@ -70,7 +73,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 #ov:has(~ #cf:not([hidden])),#ov:has(~ #pf:not([hidden])){visibility:hidden}
 #cf #cc,#pf #pc{position:absolute;top:10px;left:14px;z-index:6;background:var(--fg);color:var(--bg)}
 .rot #cf #cc,.rot #pf #pc{left:30px}
-#sk,#cards{flex-wrap:nowrap;width:100%;max-width:640px}
+#sk{flex-wrap:nowrap;width:100%;max-width:640px}#cards{flex:1;flex-wrap:nowrap;min-width:0;max-width:640px}#pfb:not([hidden])+#cards:has(.card:only-child){flex:0 0 200px}#cards .card:only-child{flex-basis:200px}
 .it{flex:1 1 0;min-width:0;width:auto}
 .it canvas{width:48px;height:72px}
 .card{flex:1 1 0;min-width:0;max-width:200px;width:auto;padding:8px}
@@ -125,7 +128,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">← Voltar</button></div>
 <button id="st" hidden><b>Noite Sombria</b><span>Toque para começar</span></button>
 <div id="rk" hidden role="dialog" aria-label="Ranking"><h2>🏆 Ranking</h2><div id="rl"></div><p id="rs" role="status"></p><button id="rc">← Voltar</button></div>
-<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="cards"></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
+<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
 </div>
 <script>
 // versão de teste (pasta /teste/): dados e salas separados. Na versão principal isto não faz nada.
@@ -409,13 +412,18 @@ $('st').hidden=!celular;$('st').onclick=()=>{$('st').hidden=true;deitar()};
 for(const id of['go','mk'])$(id).addEventListener('click',deitar);
 document.addEventListener('fullscreenchange',()=>setTimeout(size,200));
 $('zb').onclick=()=>$('zs').hidden=false;$('zc').onclick=()=>$('zs').hidden=true;
-function heroi(){const c=$('hero').getContext('2d'),t=performance.now();c.clearRect(0,0,360,240);c.imageSmoothingEnabled=false;
-const um=(cx,sc,skin,arma,nome,fase)=>{const pe=222,y=pe-94*sc+Math.sin(t/500+fase)*1.5;c.fillStyle='rgba(182,243,106,.18)';c.beginPath();c.ellipse(cx,pe,30*sc,6*sc,0,0,7);c.fill();
+// desenha um personagem com a arma, o pé em "pe"
+function figura(c,cx,pe,sc,skin,arma,nome,fase){const t=performance.now();c.imageSmoothingEnabled=false;
+const y=pe-94*sc+Math.sin(t/500+fase)*1.5;c.fillStyle='rgba(182,243,106,.18)';c.beginPath();c.ellipse(cx,pe,30*sc,6*sc,0,0,7);c.fill();
 c.drawImage(boneco(SKINS[skin]||SKINS[0]),cx-32*sc,y,64*sc,96*sc);
 const g=(a,b,w,h,col)=>{c.fillStyle=tom(arma,col);c.fillRect(cx+a*sc,y+b*sc,w*sc,h*sc)};
 g(-20,45,36,8,'#59606f');g(-20,45,36,2,'#737c8e');g(-34,47,16,4,'#2a2e38');g(14,45,10,12,'#8a5a32');g(-6,53,6,11,'#232730');
 g(-12,51,8,6,'#d9a67e');g(10,52,8,6,'#d9a67e');
-c.font='700 13px system-ui';c.textAlign='center';c.fillStyle='#e8f0e0';c.fillText(nome,cx,y-6)};
+c.font='700 13px system-ui';c.textAlign='center';c.fillStyle='#e8f0e0';c.fillText(nome,cx,y-6)}
+function heroi(){const c=$('hero').getContext('2d');c.clearRect(0,0,360,240);
+const um=(cx,sc,skin,arma,nome,fase)=>figura(c,cx,222,sc,skin,arma,nome,fase);
+// boneco grande no perfil (some quando a sala enche, para os cartões caberem)
+const pb=$('pfb');pb.hidden=sala.length>1;if(!$('pf').hidden&&!pb.hidden){const q=pb.getContext('2d');q.clearRect(0,0,180,260);figura(q,90,248,2.3,perfil.skin|0,perfil.arma|0,'',0)}
 sala.slice(0,3).forEach((q,i)=>um([70,290,35][i],1.5,q.pf.skin,q.pf.arma,q.nome||'Jogador',i+1));
 um(180,2.1,perfil.skin|0,perfil.arma|0,meuNome||'Você',0);
 $('me').textContent=`Nível ${nivel(xpDe(perfil))} (${barra(xpDe(perfil))} XP) · ID ${perfil.id}`;$('mo').textContent=`🪙 ${moedas()}`}
