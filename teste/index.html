@@ -77,6 +77,24 @@ p{margin:0;max-width:34ch;line-height:1.5}
 #cards .card div{flex-wrap:wrap;gap:0 6px}
 #g #st{position:absolute;inset:0;z-index:10;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 40%,#33224a,#0d1117 75%);color:var(--fg);font:700 18px system-ui}
 #g #st[hidden]{display:none}#st b{font-size:36px;color:var(--acc)}
+/* lobby novo */
+#ov{display:block;padding:0;background:radial-gradient(circle at 50% 75%,#4a2f68,#1a1530 45%,#0d1117 80%)}
+#ov::before{content:"";position:absolute;right:18%;top:17%;width:54px;height:54px;border-radius:50%;background:#f3ecd0;box-shadow:0 0 40px 10px rgba(243,236,208,.25)}
+#ov::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:#090b12;opacity:.75;clip-path:polygon(0 45%,6% 45%,6% 20%,13% 20%,13% 55%,21% 55%,21% 30%,27% 8%,33% 30%,33% 60%,66% 60%,66% 25%,74% 25%,74% 50%,83% 50%,83% 10%,88% 10%,88% 40%,100% 40%,100% 100%,0 100%)}
+#tl,#tc,#mo,#menu,#salas,#jogar,#hero{position:absolute;z-index:1}
+#tl{left:14px;top:10px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:12px}
+#tc{left:50%;top:8px;transform:translateX(-50%);width:44%;text-align:center}
+#tc h1{font-size:22px}#ov #tc p{margin:0 auto;font-size:12px;line-height:1.35}
+#mo{right:14px;top:10px;background:#1c2330;border:1px solid #e0b32e;border-radius:20px;padding:6px 14px;font-weight:800;font-size:14px}
+#menu{left:14px;top:66px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+#ov #menu button{position:static;text-align:left;padding:7px 12px;font-size:13px}
+#hero{left:50%;bottom:4px;transform:translateX(-50%);width:360px;height:240px;max-width:52%;object-fit:contain;object-position:bottom}
+#salas{left:14px;bottom:14px;display:flex;flex-direction:column;gap:6px}
+#jogar{right:14px;bottom:14px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+#ov #df button{font-size:12px;padding:6px 10px}
+#ov #jogar #go{font-size:24px;padding:16px 0;background:#ffd35a;color:#14100a}
+#zs{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#141022;text-align:center}
+.rot #tl,.rot #menu,.rot #salas{left:30px}.rot #mo,.rot #jogar{right:30px}
 </style>
 <div id="g">
 <canvas id="c"></canvas>
@@ -85,17 +103,15 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <button class="b" id="sw">Trocar arma</button>
 <button class="b" id="fire">ATIRAR</button>
 <div id="ov">
-<button id="cb">🎒 Cofre</button>
-<div class="col"><h1 id="t">Noite Sombria</h1>
-<p id="d"></p>
-<div class="row" id="df" role="group" aria-label="Dificuldade"><button data-d="0">Fácil</button><button data-d="1">Normal</button><button data-d="2">Difícil</button></div>
-<div class="row"><button id="nm"></button><button id="pb">Perfil</button></div>
-<button id="go">Jogar</button>
-<div class="row"><button id="mk">Criar sala</button><button id="jn">Entrar em sala</button></div>
-<button id="hb" class="lk">Como jogar</button></div>
-<div class="col"><canvas id="pv" width="160" height="200" aria-label="Zumbi em destaque"></canvas>
-<b id="zn"></b><p id="zi"></p>
-<div class="row"><button id="zp" aria-label="Zumbi anterior">‹</button><button id="zx" aria-label="Próximo zumbi">›</button></div></div>
+<div id="tl"><button id="nm"></button><span id="me"></span></div>
+<div id="tc"><h1 id="t">Noite Sombria</h1><p id="d"></p></div>
+<div id="mo"></div>
+<div id="menu"><button id="cb">🎒 Cofre</button><button id="pb">👤 Perfil</button><button id="zb">🧟 Zumbis</button><button id="hb">❔ Como jogar</button></div>
+<canvas id="hero" width="360" height="240" aria-label="Seu personagem"></canvas>
+<div id="salas"><button id="mk">Criar sala</button><button id="jn">Entrar em sala</button></div>
+<div id="jogar"><div class="row" id="df" role="group" aria-label="Dificuldade"><button data-d="0">Fácil</button><button data-d="1">Normal</button><button data-d="2">Difícil</button></div><button id="go">Jogar</button></div>
+<div id="zs" hidden><canvas id="pv" width="160" height="200" aria-label="Zumbi em destaque"></canvas><b id="zn"></b><p id="zi"></p>
+<div class="row"><button id="zp" aria-label="Zumbi anterior">‹</button><button id="zc">Fechar</button><button id="zx" aria-label="Próximo zumbi">›</button></div></div>
 </div>
 <div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">← Voltar</button></div>
 <button id="st" hidden><b>Noite Sombria</b><span>Toque para começar</span></button>
@@ -353,6 +369,17 @@ async function deitar(){if(!celular)return;try{if(!document.fullscreenElement)aw
 $('st').hidden=!celular;$('st').onclick=()=>{$('st').hidden=true;deitar()};
 for(const id of['go','mk'])$(id).addEventListener('click',deitar);
 document.addEventListener('fullscreenchange',()=>setTimeout(size,200));
+$('zb').onclick=()=>$('zs').hidden=false;$('zc').onclick=()=>$('zs').hidden=true;
+function heroi(){const c=$('hero').getContext('2d'),t=performance.now();c.clearRect(0,0,360,240);c.imageSmoothingEnabled=false;
+const um=(cx,sc,skin,arma,nome,fase)=>{const pe=222,y=pe-94*sc+Math.sin(t/500+fase)*1.5;c.fillStyle='rgba(182,243,106,.18)';c.beginPath();c.ellipse(cx,pe,30*sc,6*sc,0,0,7);c.fill();
+c.drawImage(boneco(SKINS[skin]||SKINS[0]),cx-32*sc,y,64*sc,96*sc);
+const g=(a,b,w,h,col)=>{c.fillStyle=tom(arma,col);c.fillRect(cx+a*sc,y+b*sc,w*sc,h*sc)};
+g(-20,45,36,8,'#59606f');g(-20,45,36,2,'#737c8e');g(-34,47,16,4,'#2a2e38');g(14,45,10,12,'#8a5a32');g(-6,53,6,11,'#232730');
+g(-12,51,8,6,'#d9a67e');g(10,52,8,6,'#d9a67e');
+c.font='700 13px system-ui';c.textAlign='center';c.fillStyle='#e8f0e0';c.fillText(nome,cx,y-6)};
+sala.slice(0,3).forEach((q,i)=>um([70,290,35][i],1.5,q.pf.skin,q.pf.arma,q.nome||'Jogador',i+1));
+um(180,2.1,perfil.skin|0,perfil.arma|0,meuNome||'Você',0);
+$('me').textContent=`Nível ${nivel(perfil.kills)} · ID ${perfil.id}`;$('mo').textContent=`🪙 ${moedas()}`}
 $('go').onclick=()=>{if(guest)return;start();for(const o of others.values()){o.k=0;o.hp=100;o.x=11.5;o.y=10.5;send(o.conn,{t:'go',dif})}};
 function move(o,dx,dy){const r=.2;if(!wall(o.x+dx+Math.sign(dx)*r,o.y))o.x+=dx;if(!wall(o.x,o.y+dy+Math.sign(dy)*r))o.y+=dy}
 function update(dt){
@@ -413,6 +440,6 @@ if(headT>0){x.fillStyle='#ff6b5e';x.textAlign='center';x.font=`800 ${20*u}px sys
 x.fillStyle='#b6f36a';x.textAlign='center';x.font=`800 ${19*u}px system-ui`;if(pause>0)x.fillText(msg,W/2,H*.3,W*.9);else if(reload)x.fillText('Recarregando',W/2,H*.62);else if(p.hp<=0)x.fillText('Você caiu. Volta na próxima onda',W/2,H*.62,W*.9);else if(!p.am[gun])x.fillText(p.res[gun]?'Recarregue!':'Sem munição! Troque de arma',W/2,H*.62,W*.9);
 $('hp').textContent='Vida '+p.hp;$('wv').textContent=`Onda ${wave} · Abates ${myK}`;$('am').textContent=`${WP[gun].n} ${p.am[gun]}/${p.res[gun]===1/0?'∞':p.res[gun]}`}
 p={x:11.5,y:10.5,a:0,hp:100,am:[12,6,30],res:[1/0,120,600]};z=[{x:15.5,y:9.5,k:'c',t:0}];items=[];wave=1;kills=0;
-function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(run){update(dt);draw()}else{draw();preview()}requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(run){update(dt);draw()}else{draw();preview();if(!$('ov').hidden)heroi()}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>
