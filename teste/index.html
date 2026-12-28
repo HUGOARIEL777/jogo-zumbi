@@ -334,6 +334,8 @@ setInterval(()=>{if(run)$('pf').hidden=$('cf').hidden=true},300);
 // ---- conta Google (Firebase): guarda o perfil na nuvem ----
 if(window.firebase){
 const SUF=TESTE?'-teste':'';let parar=null;
+// cada ID fica preso à primeira conta que o usar (as regras do Firebase não deixam trocar)
+const reserva=async(uid,id)=>{for(let t=0;t<4;t++,id=100000000+rnd(900000000)){try{const r=db.collection('ids'+SUF).doc(String(id)),s=await r.get();if(s.exists){if(s.data().uid===uid)return id;continue}await r.set({uid,criado:firebase.firestore.FieldValue.serverTimestamp()});return id}catch(e){}}throw new Error('sem ID')};
 firebase.initializeApp({apiKey:"AIzaSyBiuV-RzTD0Oiwvm0I3ZxFHCuNvsUcKWBY",authDomain:"noite-sombria-63714.firebaseapp.com",projectId:"noite-sombria-63714",storageBucket:"noite-sombria-63714.firebasestorage.app",messagingSenderId:"456245068465",appId:"1:456245068465:web:143253a630d9c83088d890"});
 const auth=firebase.auth(),db=firebase.firestore();let doc=null,espera=0,logado=false;
 const aviso=t=>$('cs').textContent=t;
@@ -355,6 +357,7 @@ const meu=!dono||dono===u.uid; // o progresso deste aparelho só junta com a pr�
 if(n){const c=limpaPf(n),maior=k=>meu?Math.max(c[k],perfil[k]):c[k];perfil={id:meu&&perfil.id===1?1:c.id||perfil.id,kills:maior('kills'),likes:maior('likes'),partidas:maior('partidas'),skin:c.skin,arma:c.arma,bonus:meu?Math.max(c.bonus,perfil.bonus|0)+(perfil.dia>c.dia&&c.dia&&(perfil.bonus|0)<=c.bonus?10:0):c.bonus,pago:meu?Math.max(c.pago,perfil.pago|0):c.pago,dia:meu?Math.max(c.dia,perfil.dia|0):c.dia,presente:meu?Math.max(c.presente,perfil.presente|0):c.presente,donas:meu?c.donas|perfil.donas:c.donas};meuNome=limpa(n.nome)||meuNome}
 else if(!meu){perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};meuNome=''}
 try{localStorage.setItem('nzDono',u.uid);localStorage.setItem('nzNome',meuNome)}catch(e){}
+perfil.id=await reserva(u.uid,perfil.id);
 doc=ref;mostraNome();salva();bonusDiario();
 // presentes: o documento guarda o total já enviado para este ID
 parar?.();parar=db.collection('presentes'+SUF).doc(String(perfil.id)).onSnapshot(p=>{const total=num(p.data()?.total),novo=total-(perfil.presente|0);if(novo<=0||!doc)return;perfil.presente=total;salva();aviso(`🎁 Você ganhou ${novo} moedas do dono do jogo!`);if(!run&&!peer)$('d').textContent=`🎁 Você ganhou ${novo} moedas do dono do jogo!`;if(!$('cf').hidden)desenhaCofre()},()=>{});
