@@ -94,7 +94,15 @@ p{margin:0;max-width:34ch;line-height:1.5}
 #ov #df button{font-size:12px;padding:6px 10px}
 #ov #jogar #go{font-size:24px;padding:16px 0;background:#ffd35a;color:#14100a}
 #zs{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#141022;text-align:center}
-.rot #tl,.rot #menu,.rot #salas{left:30px}.rot #mo,.rot #jogar{right:30px}
+.rot #tl,.rot #menu,.rot #salas{left:30px}
+/* ranking: os 10 primeiros em duas colunas, sem rolagem */
+#ov #rb{position:absolute;z-index:1;right:14px;top:52px;padding:7px 12px;font-size:13px}.rot #ov #rb{right:30px}
+#rk{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px 34px;background:radial-gradient(circle at 50% 30%,#33224a,#0d1117 75%)}
+#rk[hidden]{display:none}#rk h2{margin:0;font-size:20px}#rk p{margin:0;font-size:12px;text-align:center;min-height:1em}
+#rl{display:grid;grid-template-rows:repeat(5,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px 10px;width:100%;max-width:600px}
+#rl div{display:flex;gap:8px;align-items:center;background:#1c2330;border:1px solid #485066;border-radius:8px;padding:6px 10px;font-size:13px;min-width:0}
+#rl div.eu{border-color:var(--acc)}#rl span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#rk #rc{position:absolute;top:10px;left:30px;font:700 14px system-ui;background:var(--fg);color:var(--bg);border:0;border-radius:8px;padding:8px 18px}.rot #mo,.rot #jogar{right:30px}
 </style>
 <div id="g">
 <canvas id="c"></canvas>
@@ -106,6 +114,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div id="tl"><button id="nm"></button><span id="me"></span></div>
 <div id="tc"><h1 id="t">Noite Sombria</h1><p id="d"></p></div>
 <div id="mo"></div>
+<button id="rb">🏆 Ranking</button>
 <div id="menu"><button id="cb">🎒 Cofre</button><button id="pb">👤 Perfil</button><button id="zb">🧟 Zumbis</button><button id="hb">❔ Como jogar</button></div>
 <canvas id="hero" width="360" height="240" aria-label="Seu personagem"></canvas>
 <div id="salas"><button id="mk">Criar sala</button><button id="jn">Entrar em sala</button></div>
@@ -115,6 +124,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 </div>
 <div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">← Voltar</button></div>
 <button id="st" hidden><b>Noite Sombria</b><span>Toque para começar</span></button>
+<div id="rk" hidden role="dialog" aria-label="Ranking"><h2>🏆 Ranking</h2><div id="rl"></div><p id="rs" role="status"></p><button id="rc">← Voltar</button></div>
 <div id="pf" hidden role="dialog" aria-label="Perfil"><div id="cards"></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
 </div>
 <script>
@@ -331,7 +341,9 @@ setInterval(()=>{if(myK<contado)contado=0;if(myK>contado){perfil.kills+=myK-cont
 // quem está na sala
 setInterval(()=>{if(guest)send(guest,{t:'nome',nome:meuNome,pf:perfil});else{const todos=[...others.values()].filter(o=>o.conn.pf).map(o=>({nome:o.apelido,pf:o.conn.pf}));sala=todos;for(const o of others.values())send(o.conn,{t:'sala',lista:[{nome:meuNome,pf:perfil},...todos.filter(q=>q.pf.id!==o.conn.pf?.id)]})}},1500);
 // se a partida começar, fecha o perfil
-setInterval(()=>{if(run)$('pf').hidden=$('cf').hidden=true},300);
+setInterval(()=>{if(run)$('pf').hidden=$('cf').hidden=$('rk').hidden=true},300);
+$('rb').onclick=()=>{$('rk').hidden=false;carregaRanking()};$('rc').onclick=()=>$('rk').hidden=true;
+let carregaRanking=()=>{$('rs').textContent='O ranking precisa de internet.'};
 // ---- conta Google (Firebase): guarda o perfil na nuvem ----
 if(window.firebase){
 const SUF=TESTE?'-teste':'';let parar=null;
@@ -343,8 +355,15 @@ const aviso=t=>$('cs').textContent=t;
 // presentes: o documento guarda o total já enviado para este ID
 const ouvir=()=>{parar?.();parar=db.collection('presentes'+SUF).doc(String(perfil.id)).onSnapshot(p=>{const total=num(p.data()?.total),novo=total-(perfil.presente|0);if(novo<=0)return;perfil.presente=total;salva();const msg=`🎁 Você ganhou ${novo} moedas do dono do jogo!`;aviso(msg);if(!run&&!peer)$('d').textContent=msg;if(!$('cf').hidden)desenhaCofre()},()=>{})};
 // só grava depois de ter lido a nuvem, para não apagar o que já estava salvo
-nuvem=()=>{if(!doc)return;clearTimeout(espera);const d=doc;espera=setTimeout(()=>d.set({...perfil,nome:meuNome}).catch(()=>aviso('Não deu para salvar na nuvem.')),1500)};
+nuvem=()=>{if(!doc)return;clearTimeout(espera);const d=doc;espera=setTimeout(()=>{d.set({...perfil,nome:meuNome}).catch(()=>aviso('Não deu para salvar na nuvem.'));
+// entrada no ranking: só nome, ID e abates (o resto do perfil continua privado)
+if(perfil.kills>0)db.collection('ranking'+SUF).doc(d.id).set({nome:meuNome,id:perfil.id,kills:perfil.kills}).catch(()=>{})},1500)};
 $('gl').hidden=false;
+carregaRanking=async()=>{$('rl').replaceChildren();$('rs').textContent='Carregando…';
+try{const q=await db.collection('ranking'+SUF).orderBy('kills','desc').limit(10).get();
+$('rl').replaceChildren(...q.docs.map((x,i)=>{const r=x.data(),l=document.createElement('div'),pos=document.createElement('b'),n=document.createElement('span'),k=document.createElement('b');l.className=num(r.id)===perfil.id?'eu':'';pos.textContent=['🥇','🥈','🥉'][i]||`${i+1}º`;n.textContent=limpa(r.nome)||'Jogador';k.textContent=`${num(r.kills)} abates`;l.append(pos,n,k);return l}));
+$('rs').textContent=q.docs.length?(logado?'':'Entre com Google no Perfil para aparecer aqui.'):'Ninguém no ranking ainda. Entre com Google e jogue!'}
+catch(e){$('rs').textContent='Não deu para carregar. Confira as regras no Firebase.'}};
 $('en').onclick=async()=>{const id=num(prompt('ID de quem vai receber:'));if(!id)return;const n=num(prompt('Quantas moedas? (até 100000)'));if(!n||n>100000)return aviso('Valor inválido. Nada foi enviado.');if(!confirm(`Enviar ${n} moedas para o ID ${id}? Não dá para desfazer.`))return;aviso('Enviando…');
 try{await db.collection('presentes'+SUF).doc(String(id)).set({total:firebase.firestore.FieldValue.increment(n)},{merge:true});aviso(`Enviado: ${n} moedas para o ID ${id}.`)}catch(e){aviso('Não deu para enviar. Confira as regras no Firebase.')}};
 $('gl').onclick=()=>{if(logado){auth.signOut();return}auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>aviso('Não deu para entrar. Abra no Chrome e tente de novo. ('+e.code+')'))};
