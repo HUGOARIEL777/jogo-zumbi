@@ -322,6 +322,8 @@ $('cards').replaceChildren(cartao(meuNome||'Você',perfil),...sala.map(q=>cartao
 $('pb').onclick=()=>{$('pf').hidden=false;ultimo='';desenhaPerfil()};$('pc').onclick=()=>$('pf').hidden=true;
 // bônus do login diário, pela data do aparelho
 function bonusDiario(){const d=new Date(),hoje=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();if((perfil.dia|0)>=hoje)return;perfil.dia=hoje;perfil.bonus=(perfil.bonus|0)+10;salva();if(!run&&!peer)$('d').textContent='Login de hoje: você ganhou 10 moedas 🪙';if(!$('cf').hidden)desenhaCofre()}
+// só na versão de teste: 10000 moedas, uma vez
+if(TESTE&&!localStorage.getItem('nzPresente')){perfil.bonus=(perfil.bonus|0)+10000;salva();try{localStorage.setItem('nzPresente','1')}catch(e){}}
 setTimeout(bonusDiario);setInterval(bonusDiario,60000);
 // soma os abates ao perfil
 setInterval(()=>{if(myK<contado)contado=0;if(myK>contado){perfil.kills+=myK-contado;contado=myK;salva()}desenhaPerfil()},500);
