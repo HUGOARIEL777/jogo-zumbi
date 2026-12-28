@@ -172,7 +172,7 @@ car:shades(cv(96,64,(q,R)=>{R(6,34,84,20,'#5a2e2a');R(22,16,48,20,'#6e3a32');R(2
 const PROPS=[['tree',2,2,1.5],['tree',26,9,1.4],['tree',11,20,1.6],['lamp',11,8,1.5],['lamp',16,13,1.5],['lamp',26,2,1.5],['lamp',2,20,1.5],['car',17,10,.55],['car',9,10,.55],['car',26,18,.55]].map(([k,a,b,sz])=>({k,x:a+.5,y:b+.5,sz}));
 // skins do cofre: preco em moedas (1 moeda por zumbi abatido)
 const SKINS=[{n:'Recruta',preco:0,c:'#2f86d6',p:'#26304a',h:'#3a2a1c'},{n:'Guarda da mata',preco:30,c:'#4f7a32',p:'#3b3524',h:'#1c1a12'},
-{n:'Vigia noturno',preco:80,c:'#262b36',p:'#14171e',h:'#c9d2e0',m:'#b6f36a'},{n:'Brasa',preco:150,c:'#c4432b',p:'#2a1512',h:'#ff9a2e',m:'#2a1512'},{n:'Rei da noite',preco:300,c:'#e0b32e',p:'#4a2a68',h:'#f7e27a',m:'#4a2a68',coroa:1}];
+{n:'Vigia noturno',preco:80,c:'#262b36',p:'#14171e',h:'#c9d2e0',m:'#b6f36a'},{n:'Brasa',preco:150,c:'#c4432b',p:'#2a1512',h:'#ff9a2e',m:'#2a1512'},{n:'Rei da noite',preco:2000,c:'#e0b32e',p:'#4a2a68',h:'#f7e27a',m:'#4a2a68',coroa:1}];
 const ARMAS=[{n:'Aço',preco:0},{n:'Selva',preco:30,t:['#566b36','#7d9450','#2c3620','#8a6a3a','#5e4626']},{n:'Neon',preco:80,t:['#1f8fa8','#4ff0ff','#14303c','#2a2f4a','#1a1d30']},
 {n:'Lava',preco:150,t:['#9c2f1f','#ff8a2a','#3a1410','#2b2024','#1c1418']},{n:'Ouro',preco:300,t:['#c79a22','#ffe680','#6e5210','#8a2430','#5e1620']}];
 const tom=(i,col)=>{const t=ARMAS[i]?.t;if(!t)return col;const g=[['#5a6272','#4b5260','#59606f','#3d424e'],['#7b8597','#737c8e'],['#2a2e38','#232730'],['#8a5a32'],['#5e3b20']].findIndex(l=>l.includes(col));return g<0?col:t[g]};
