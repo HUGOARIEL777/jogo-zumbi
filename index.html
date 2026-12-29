@@ -130,7 +130,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">← Voltar</button></div>
 <button id="st" hidden><b>Noite Sombria</b><span>Toque para começar</span></button>
 <div id="rk" hidden role="dialog" aria-label="Ranking"><h2>🏆 Ranking</h2><div id="rl"></div><p id="rs" role="status"></p><button id="rc">← Voltar</button></div>
-<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><div id="amigos"><h3>👥 Amigos — TESTE</h3><div class="linha"><input id="amigoId" inputmode="numeric" maxlength="9" placeholder="ID do jogador"><button id="adicionarAmigo">Enviar pedido</button></div><p id="amigosStatus">Entre com Google para adicionar amigos.</p><div id="amigosLista"></div></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
+<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><div id="amigos"><h3>👥 Amigos</h3><div class="linha"><input id="amigoId" inputmode="numeric" maxlength="9" placeholder="ID do jogador"><button id="adicionarAmigo">Enviar pedido</button></div><p id="amigosStatus">Entre com Google para adicionar amigos.</p><div id="amigosLista"></div></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
 </div>
 <script>
 // versão de teste (pasta /teste/): dados e salas separados. Na versão principal isto não faz nada.
@@ -396,7 +396,7 @@ $('adicionarAmigo').onclick=async()=>{
  if(id===num(perfil.id)){avisoAmigos('Você não pode adicionar seu próprio ID.');return}
  try{
   const registro=await db.collection('ids'+SUF).doc(String(id)).get();
-  if(!registro.exists||!registro.data()?.uid){avisoAmigos('Esse ID não foi encontrado no servidor de teste.');return}
+  if(!registro.exists||!registro.data()?.uid){avisoAmigos('Esse ID não foi encontrado neste servidor.');return}
   const destino=registro.data().uid;
   if(destino===uid){avisoAmigos('Esse ID pertence à sua conta.');return}
   if(amigosDados.some(d=>(d.fromUid===uid&&d.toUid===destino)||(d.fromUid===destino&&d.toUid===uid))){avisoAmigos('Já existe um pedido ou amizade com esse jogador.');return}
