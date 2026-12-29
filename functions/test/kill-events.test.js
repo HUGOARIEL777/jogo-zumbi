@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  signKillEvent, validateKillEvent, fortalezaMonth, createKillEventHandler
+  signKillEvent, validateKillEvent, eventDocumentId, fortalezaMonth, createKillEventHandler
 } = require('../src/kill-events');
 
 const secret = 'test-secret-that-is-at-least-32-characters-long';
@@ -43,6 +43,10 @@ test('rejeita segredo ausente ou curto', () => {
   assert.equal(validateKillEvent(event, signKillEvent(event, secret), '', now).error,
     'server-secret-not-configured');
   assert.equal(validateKillEvent(event, signKillEvent(event, secret), 'short', now).status, 503);
+});
+
+test('IDs de evento não colidem quando os componentes contêm underscore', () => {
+  assert.notEqual(eventDocumentId('a_b', 'c_event_123456'), eventDocumentId('a', 'b_c_event_123456'));
 });
 
 test('deriva o mês no fuso de Fortaleza', () => {
@@ -113,7 +117,7 @@ function makeDb() {
     }
   };
   docs.set('partidas-autoritativas/match_abcdefgh', {
-    status: 'running', playerUids: ['firebaseUid_123456']
+    status: 'running', playerUids: ['firebaseUid_123456'], startedAt: new Date(now - 10_000)
   });
   return db;
 }
@@ -137,7 +141,7 @@ test('grava evento e incremento mensal na mesma transação; reenvio não increm
   assert.equal(first.body.duplicate, false);
   assert.equal(second.code, 200);
   assert.equal(second.body.duplicate, true);
-  assert.equal(db.docs.get(`eventos-abates-verificados/${event.matchId}_${event.eventId}`).uid, event.uid);
+  assert.equal(db.docs.get(`eventos-abates-verificados/${eventDocumentId(event.matchId, event.eventId)}`).uid, event.uid);
   assert.equal(db.docs.get('estatisticas-mensais/2026-12/jogadores/firebaseUid_123456').kills, 1);
   assert.equal(db.increments.length, 1);
 });
@@ -155,7 +159,7 @@ test('endpoint rejeita métodos diferentes de POST sem consultar o Firestore', a
 test('rejeita evento assinado para UID que não participa da partida', async () => {
   const db = makeDb();
   db.docs.set('partidas-autoritativas/match_abcdefgh', {
-    status: 'running', playerUids: ['outroUid_123456']
+    status: 'running', playerUids: ['outroUid_123456'], startedAt: new Date(now - 10_000)
   });
   const handler = createKillEventHandler({
     db, secret, clock: () => now,
@@ -174,7 +178,7 @@ test('rejeita evento assinado para UID que não participa da partida', async () 
 test('rejeita evento para partida inexistente ou encerrada', async () => {
   const db = makeDb();
   db.docs.set('partidas-autoritativas/match_abcdefgh', {
-    status: 'completed', playerUids: ['firebaseUid_123456']
+    status: 'completed', playerUids: ['firebaseUid_123456'], startedAt: new Date(now - 10_000)
   });
   const handler = createKillEventHandler({ db, secret, clock: () => now });
   const response = makeResponse();
@@ -183,5 +187,22 @@ test('rejeita evento para partida inexistente ou encerrada', async () => {
     get(name) { return name === 'x-game-signature' ? signKillEvent(event, secret) : undefined; }
   }, response);
   assert.equal(response.code, 403);
+  assert.equal(db.increments.length, 0);
+});
+
+
+test('rejeita evento anterior ao início real da partida', async () => {
+  const db = makeDb();
+  db.docs.set('partidas-autoritativas/match_abcdefgh', {
+    status: 'running', playerUids: ['firebaseUid_123456'], startedAt: new Date(now + 1_000)
+  });
+  const handler = createKillEventHandler({ db, secret, clock: () => now,
+    increment: (by) => ({ __increment: true, by }) });
+  const response = makeResponse();
+  await handler({ method: 'POST', body: event,
+    get(name) { return name === 'x-game-signature' ? signKillEvent(event, secret) : undefined; }
+  }, response);
+  assert.equal(response.code, 403);
+  assert.deepEqual(response.body, { error: 'event-outside-match-window' });
   assert.equal(db.increments.length, 0);
 });
