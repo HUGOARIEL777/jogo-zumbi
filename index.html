@@ -287,7 +287,7 @@ if(location.hash==='#id1')perfil.id=1; // link do dono: abrir uma vez grava o ID
 let nuvem=()=>{};
 const bit=(tipo,i)=>1<<(tipo==='skin'?i:8+i),tem=(tipo,i)=>{const k=(tipo==='skin'?SKINS:ARMAS)[i];return!!k&&(!k.preco||!!(perfil.donas&bit(tipo,i)))};
 // moedas: só do login diário (10 por dia)
-const moedas=()=>Math.max(0,(perfil.bonus|0)-(perfil.pago|0));
+const moedas=()=>Math.max(0,(perfil.bonus|0)+Math.floor((perfil.kills|0)/100)*20-(perfil.pago|0));
 const salva=()=>{for(const t of['skin','arma'])if(!tem(t,perfil[t]|0))perfil[t]=0;try{localStorage.setItem('nzPerfil',JSON.stringify(perfil))}catch(e){}nuvem()};salva();
 const nivel=k=>Math.floor(Math.sqrt(k/20))+1;
 const limpaPf=q=>({id:num(q?.id),kills:num(q?.kills),likes:num(q?.likes),partidas:num(q?.partidas),bonus:num(q?.bonus),pago:num(q?.pago),dia:num(q?.dia),donas:num(q?.donas),skin:num(q?.skin),arma:num(q?.arma)});
@@ -334,7 +334,7 @@ doc=ref;mostraNome();salva();bonusDiario();aviso('Conta conectada. Seu perfil es
 catch(e){aviso('Não deu para carregar da nuvem. Recarregue o jogo.')}})}
 // ---- cofre ----
 let aba='skin';
-function desenhaCofre(){const saldo=moedas(),lista=aba==='skin'?SKINS:ARMAS;$('ci').textContent=`Você tem ${saldo} moedas 🪙. Entre todo dia para ganhar mais 10.`;
+function desenhaCofre(){const saldo=moedas(),lista=aba==='skin'?SKINS:ARMAS;$('ci').textContent=`Você tem ${saldo} moedas 🪙. Ganhe 20 a cada 100 abates e mais 10 no login diário.`;
 $('tp').setAttribute('aria-pressed',aba==='skin');$('ta').setAttribute('aria-pressed',aba==='arma');
 $('sk').replaceChildren(...lista.map((k,i)=>{const d=document.createElement('div'),livre=tem(aba,i),eq=(perfil[aba]|0)===i;d.className='it'+(eq?' eq':'')+(livre?'':' trava');
 const c=document.createElement('canvas');c.width=64;c.height=96;const q=c.getContext('2d');
