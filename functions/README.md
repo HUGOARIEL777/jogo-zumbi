@@ -20,3 +20,14 @@ O navegador atualmente simula a partida e contabiliza abates. Uma transação Fi
 - Os IDs determinísticos dos prêmios permitem que a futura gravação use criação idempotente por mês/UID/item. A gravação real ainda não foi implementada.
 
 O fuso mensal é `America/Fortaleza`. O desempate nesta primeira versão é por UID em ordem lexicográfica; essa regra precisa ser aceita antes de ser usada num ranking público competitivo.
+
+## Regras Firestore preparadas para revisão (não implantar ainda)
+
+O arquivo `../firestore.rules` foi adicionado à branch como proposta restritiva:
+- leitura de ranking liberada e escrita do cliente bloqueada;
+- contagem de abates e sessões protegidas contra gravação pelo navegador;
+- inventário permanente legível pelo próprio UID, com concessão exclusiva pelo backend;
+- amizades limitadas aos dois participantes e validadas pelos IDs reservados;
+- coleções públicas e `-teste` separadas.
+
+**Não publicar essas regras no Firebase atual ainda.** O cliente em `index.html` e `teste/index.html` ainda executa uma transação que grava diretamente em `perfis/{uid}.kills`, `sessoesAbates` e `ranking-mensal-AAAA-MM`. As regras bloqueiam intencionalmente essas gravações; aplicá-las antes de migrar o salvamento para uma função confiável faria a sincronização de abates falhar. A próxima implementação precisa mover a aceitação da pontuação para o backend e adaptar o cliente para chamar esse backend.
