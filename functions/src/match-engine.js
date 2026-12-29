@@ -79,9 +79,10 @@ function createMatchEngine({
     const match = getMatch(matchId);
     if (requesterUid !== [...match.players.keys()][0]) throw new Error('host-only');
     if (match.status !== 'waiting') throw new Error('invalid-match-state');
-    match.world = createWorld({ matchId, playerUids: [...match.players.keys()], startedAt: now() });
+    const startedAt = now();
+    match.world = createWorld({ matchId, playerUids: [...match.players.keys()], startedAt });
     match.status = 'running';
-    match.startedAt = now();
+    match.startedAt = startedAt;
     return publicMatch(match);
   }
 
