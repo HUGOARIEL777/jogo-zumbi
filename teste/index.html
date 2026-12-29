@@ -50,6 +50,8 @@ p{margin:0;max-width:34ch;line-height:1.5}
 #pfb{width:180px;height:260px;max-height:68vh;flex:0 1 auto;object-fit:contain}
 .rot #pfb{max-height:68vw}#pfb[hidden]{display:none}
 #cards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#amigos{width:100%;max-width:640px;border:1px solid #485066;border-radius:9px;background:#151b26;padding:8px;box-sizing:border-box;font-size:12px}#amigos h3{margin:0 0 6px;color:var(--acc);font-size:15px}#amigos .linha{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}#amigos input{min-width:0;width:120px;background:#0d1117;color:var(--fg);border:1px solid #485066;border-radius:6px;padding:7px}#amigos button{font:700 12px system-ui!important;padding:6px 9px!important}#amigosLista{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:6px;max-height:90px;overflow:auto}#amigosLista .amigo{display:flex;align-items:center;gap:5px;border:1px solid #485066;border-radius:6px;padding:4px 6px}#amigosStatus{min-height:1em;margin-top:4px}
+
 .card{width:200px;border:1px solid #485066;border-radius:8px;background:#151b26;padding:10px 12px;font-size:13px;font-variant-numeric:tabular-nums}
 .card h2{margin:0;font-size:17px;color:var(--acc);overflow-wrap:anywhere}
 .card div{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
@@ -128,7 +130,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">← Voltar</button></div>
 <button id="st" hidden><b>Noite Sombria</b><span>Toque para começar</span></button>
 <div id="rk" hidden role="dialog" aria-label="Ranking"><h2>🏆 Ranking</h2><div id="rl"></div><p id="rs" role="status"></p><button id="rc">← Voltar</button></div>
-<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
+<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><div id="amigos"><h3>👥 Amigos — TESTE</h3><div class="linha"><input id="amigoId" inputmode="numeric" maxlength="9" placeholder="ID do jogador"><button id="adicionarAmigo">Enviar pedido</button></div><p id="amigosStatus">Entre com Google para adicionar amigos.</p><div id="amigosLista"></div></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
 </div>
 <script>
 // versão de teste (pasta /teste/): dados e salas separados. Na versão principal isto não faz nada.
@@ -361,6 +363,41 @@ const reserva=async(uid,id)=>{for(let t=0;t<4;t++,id=100000000+rnd(900000000)){t
 firebase.initializeApp({apiKey:"AIzaSyBiuV-RzTD0Oiwvm0I3ZxFHCuNvsUcKWBY",authDomain:"noite-sombria-63714.firebaseapp.com",projectId:"noite-sombria-63714",storageBucket:"noite-sombria-63714.firebasestorage.app",messagingSenderId:"456245068465",appId:"1:456245068465:web:143253a630d9c83088d890"});
 const auth=firebase.auth(),db=firebase.firestore();let doc=null,espera=0,logado=false;
 const aviso=t=>$('cs').textContent=t;
+const avisoAmigos=t=>$('amigosStatus').textContent=t;
+let amigosDados=[],pararAmigos=[];
+function pararDeOuvirAmigos(){pararAmigos.forEach(f=>f());pararAmigos=[];amigosDados=[];$('amigosLista').replaceChildren()}
+function desenhaAmigos(uid){
+ const area=$('amigosLista');area.replaceChildren();
+ if(!uid){avisoAmigos('Entre com Google para adicionar amigos.');return}
+ const pendentes=amigosDados.filter(d=>d.status==='pending'&&d.toUid===uid),enviados=amigosDados.filter(d=>d.status==='pending'&&d.fromUid===uid),aceitos=amigosDados.filter(d=>d.status==='accepted');
+ const adicionar=(texto,acao,rotulo)=>{const item=document.createElement('div');item.className='amigo';const nome=document.createElement('span');nome.textContent=texto;item.append(nome);if(acao){const b=document.createElement('button');b.textContent=rotulo;b.onclick=acao;item.append(b)}area.append(item)};
+ pendentes.forEach(d=>adicionar('Pedido de '+(d.fromName||'Jogador')+' · ID '+d.fromId,async()=>{try{await db.collection('amizades'+SUF).doc(d.id).update({status:'accepted',toName:meuNome,acceptedAt:firebase.firestore.FieldValue.serverTimestamp()});avisoAmigos('Pedido aceito!')}catch(e){avisoAmigos('Não foi possível aceitar. Confira as regras do Firestore.')}},'Aceitar'));
+ enviados.forEach(d=>adicionar('Pedido enviado · ID '+d.toId,null,''));
+ aceitos.forEach(d=>{const outro=d.fromUid===uid?('ID '+d.toId+' · '+(d.toName||'Amigo')):('ID '+d.fromId+' · '+(d.fromName||'Amigo'));adicionar(outro,async()=>{if(!confirm('Remover este amigo?'))return;try{await db.collection('amizades'+SUF).doc(d.id).delete();avisoAmigos('Amigo removido.')}catch(e){avisoAmigos('Não foi possível remover. Confira as regras do Firestore.')}},'Remover')});
+ if(!pendentes.length&&!enviados.length&&!aceitos.length)avisoAmigos('Nenhum pedido ou amigo por enquanto.');
+}
+function ouvirAmizades(uid){
+ pararDeOuvirAmigos();const ref=db.collection('amizades'+SUF);let enviados=[],recebidos=[];
+ const atualizar=()=>{const mapa=new Map();[...enviados,...recebidos].forEach(d=>mapa.set(d.id,{id:d.id,...d.data()}));amigosDados=[...mapa.values()];desenhaAmigos(uid)};
+ pararAmigos.push(ref.where('fromUid','==',uid).onSnapshot(q=>{enviados=q.docs;atualizar()},()=>avisoAmigos('A leitura de amigos foi bloqueada. Atualize as regras do Firestore.')));
+ pararAmigos.push(ref.where('toUid','==',uid).onSnapshot(q=>{recebidos=q.docs;atualizar()},()=>avisoAmigos('A leitura de amigos foi bloqueada. Atualize as regras do Firestore.')));
+}
+$('adicionarAmigo').onclick=async()=>{
+ const uid=auth.currentUser?.uid,id=num($('amigoId').value);
+ if(!uid){avisoAmigos('Entre com Google antes de enviar pedidos.');return}
+ if(!id){avisoAmigos('Digite um ID válido.');return}
+ if(id===num(perfil.id)){avisoAmigos('Você não pode adicionar seu próprio ID.');return}
+ try{
+  const registro=await db.collection('ids'+SUF).doc(String(id)).get();
+  if(!registro.exists||!registro.data()?.uid){avisoAmigos('Esse ID não foi encontrado no servidor de teste.');return}
+  const destino=registro.data().uid;
+  if(destino===uid){avisoAmigos('Esse ID pertence à sua conta.');return}
+  if(amigosDados.some(d=>(d.fromUid===uid&&d.toUid===destino)||(d.fromUid===destino&&d.toUid===uid))){avisoAmigos('Já existe um pedido ou amizade com esse jogador.');return}
+  await db.collection('amizades'+SUF).add({fromUid:uid,toUid:destino,fromId:num(perfil.id),toId:id,fromName:meuNome||'Jogador',status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  $('amigoId').value='';avisoAmigos('Pedido de amizade enviado!');
+ }catch(e){avisoAmigos('Não foi possível enviar. Confira as regras do Firestore.')}
+};
+
 // presentes: o documento guarda o total já enviado para este ID
 const ouvir=()=>{parar?.();parar=db.collection('presentes'+SUF).doc(String(perfil.id)).onSnapshot(p=>{const total=num(p.data()?.total),novo=total-(perfil.presente|0);if(novo<=0)return;perfil.presente=total;salva();const msg=`🎁 Você ganhou ${novo} moedas do dono do jogo!`;aviso(msg);if(!run&&!peer)$('d').textContent=msg;if(!$('cf').hidden)desenhaCofre()},()=>{})};
 // só grava depois de ter lido a nuvem, para não apagar o que já estava salvo
@@ -377,7 +414,7 @@ $('en').onclick=async()=>{const id=num(prompt('ID de quem vai receber:'));if(!id
 try{await db.collection('presentes'+SUF).doc(String(id)).set({total:firebase.firestore.FieldValue.increment(n)},{merge:true});aviso(`Enviado: ${n} moedas para o ID ${id}.`)}catch(e){aviso('Não deu para enviar. Confira as regras no Firebase.')}};
 $('gl').onclick=()=>{if(logado){auth.signOut();return}auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>aviso('Não deu para entrar. Abra no Chrome e tente de novo. ('+e.code+')'))};
 auth.onAuthStateChanged(async u=>{
-if(!u){parar?.();parar=null;$('en').hidden=true;doc=null;clearTimeout(espera);$('gl').textContent='Entrar com Google';
+if(!u){pararDeOuvirAmigos();parar?.();parar=null;$('en').hidden=true;doc=null;clearTimeout(espera);$('gl').textContent='Entrar com Google';
 if(logado){logado=false;perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};meuNome='';try{localStorage.removeItem('nzDono');localStorage.removeItem('nzNome')}catch(e){}mostraNome();salva();aviso('Você saiu. Seu perfil continua salvo na conta.');try{localStorage.removeItem('nzPresente2')}catch(e){}moedasTeste();ouvir()}
 else aviso('Entre para não perder seu perfil.');ouvir();return}
 parar?.();parar=null;logado=true;$('gl').textContent='Sair da conta';aviso('Carregando seu perfil…');
@@ -390,7 +427,7 @@ else if(!meu){perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};me
 try{localStorage.setItem('nzDono',u.uid);localStorage.setItem('nzNome',meuNome)}catch(e){}
 const novoId=await reserva(u.uid,perfil.id);if(novoId!==perfil.id){perfil.id=novoId;perfil.presente=0}
 doc=ref;mostraNome();salva();bonusDiario();
-ouvir();
+ouvir();ouvirAmizades(u.uid);
 // só a conta do dono consegue ler este documento (regra no Firebase)
 db.collection('dono').doc('confere').get().then(()=>{if(auth.currentUser?.uid===u.uid)$('en').hidden=false},()=>{});aviso('Conta conectada. Seu perfil está salvo.')}
 catch(e){aviso('Não deu para carregar da nuvem. Recarregue o jogo.')}})}
