@@ -3,7 +3,7 @@ const fs = require('node:fs');
 
 const REQUIRED = ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'];
 function projectIdFrom(html, label) {
-  const match = html.match(/projectId\\s*:\\s*["']([^"']+)["']/);
+  const match = html.match(/projectId\s*:\s*["']([^"']+)["']/);
   if (!match) throw new Error(label + ': projectId não encontrado.');
   return match[1];
 }
@@ -13,7 +13,7 @@ function replaceTestFirebaseConfig(testHtml, publicHtml, config) {
     if (typeof config[key] !== 'string' || !config[key].trim()) throw new Error('Campo obrigatório ausente na configuração Firebase: ' + key);
   }
   if (config.projectId === projectIdFrom(publicHtml, 'Público')) throw new Error('O projeto Firebase de teste precisa ser diferente do projeto público.');
-  const pattern = /firebase\\.initializeApp\\(\\s*\\{[\\s\\S]*?\\}\\s*\\);/g;
+  const pattern = /firebase\.initializeApp\(\s*\{[\s\S]*?\}\s*\);/g;
   const matches = [...testHtml.matchAll(pattern)];
   if (matches.length !== 1) throw new Error('Esperava exatamente uma chamada firebase.initializeApp(...) em teste/index.html; encontrei ' + matches.length + '.');
   const replacement = 'firebase.initializeApp(' + JSON.stringify(Object.fromEntries(REQUIRED.map(k => [k, config[k]])), null, 2) + ');';
