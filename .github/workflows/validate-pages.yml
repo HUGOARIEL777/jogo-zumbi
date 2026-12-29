@@ -23,7 +23,7 @@ jobs:
           const vm = require('node:vm');
           for (const file of ['index.html', 'teste/index.html']) {
             const html = fs.readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+            const scripts = [...html.matchAll(/<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
             if (!scripts.length) throw new Error(file + ': nenhum script inline encontrado');
             for (let i = 0; i < scripts.length; i++) {
               new vm.Script(scripts[i][1], { filename: file + ':inline-script-' + (i + 1) });
@@ -33,5 +33,9 @@ jobs:
           NODE
       - name: Verificar invariantes do ranking e separação de ambientes
         run: node scripts/validate-game-invariants.js
-      - name: Testar núcleo de prêmios mensais (sem Firebase)
-        run: npm test --prefix functions
+      - name: Instalar dependências de teste das regras
+        run: npm install --prefix functions
+      - name: Executar testes unitários e regras no Firestore Emulator
+        run: |
+          npm test --prefix functions
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-noite-sombria-rules "npm run test:rules --prefix functions"
