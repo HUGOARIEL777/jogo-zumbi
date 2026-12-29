@@ -7,8 +7,15 @@ A Cloud Function HTTP `recordVerifiedKill` recebe somente eventos assinados por 
 - valida assinatura HMAC-SHA256 com segredo de servidor (mínimo 32 caracteres);
 - rejeita eventos com timestamp fora de 60 segundos;
 - deriva o mês em `America/Fortaleza`;
-- grava um ID de evento global em `eventos-abates-verificados` e incrementa `estatisticas-mensais/{AAAA-MM}/jogadores/{uid}.kills` na mesma transação;
+- exige que `partidas-autoritativas/{matchId}` exista, esteja com `status: running` e contenha o UID autenticado em `playerUids`;
+- grava o evento em `eventos-abates-verificados/{matchId}_{eventId}` e incrementa `estatisticas-mensais/{AAAA-MM}/jogadores/{uid}.kills` na mesma transação;
 - trata reenvio do mesmo eventId como duplicata, sem somar outro abate.
+
+## Contrato mínimo da partida
+
+Antes de aceitar abates, o backend confiável que inicia a partida deve criar `partidas-autoritativas/{matchId}` com `status: running` e `playerUids: [uid, ...]`. O cliente não recebe permissão para criar ou editar essa coleção. O backend deve mudar o estado para `completed` ou `aborted` ao encerrar a sessão. A ingestão rejeita partidas inexistentes, encerradas ou UIDs que não pertençam à partida. O ID do evento é composto com o ID da partida para impedir colisões entre partidas distintas.
+
+Essa verificação é uma barreira adicional, não substitui a simulação autoritativa: somente o servidor de jogo pode assinar o evento após calcular dano e confirmar a morte.
 
 ## Configuração do segredo
 
