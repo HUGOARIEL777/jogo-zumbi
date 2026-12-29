@@ -43,6 +43,7 @@ test('gera os prêmios corretos e IDs idempotentes por mês, UID e item', () => 
   assert.deepEqual(first, second);
   assert.deepEqual(first.map((x) => [x.uid, x.position, x.code]), [
     ['uid-1', 1, 'icone-campeao-dourado'],
+    ['uid-1', 1, 'skin-lendaria'],
     ['uid-1', 1, 'skin-arma-lendaria'],
     ['uid-2', 2, 'icone-segundo-prata'],
     ['uid-3', 3, 'icone-terceiro-bronze']
