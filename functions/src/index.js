@@ -44,7 +44,7 @@ async function closePreviousMonth(now = new Date()) {
         month: award.month,
         position: award.position,
         awardId: award.id,
-        grantedAt: admin.firestore.FieldValue.serverTimestamp()
+        grantedAt: FieldValue.serverTimestamp()
       });
     });
   }));
@@ -54,7 +54,7 @@ async function closePreviousMonth(now = new Date()) {
     month,
     players: plan.ranking.length,
     awards: plan.awards.length,
-    completedAt: admin.firestore.FieldValue.serverTimestamp()
+    completedAt: FieldValue.serverTimestamp()
   }, { merge: true });
 
   return { month, players: plan.ranking.length, awards: plan.awards.length };
