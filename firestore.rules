@@ -1,0 +1,193 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() {
+      return request.auth != null;
+    }
+
+    function dono() {
+      return logado()
+        && request.auth.token.email == 'hugoarielsilvamatos2010@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function uidDoId(id) {
+      return get(/databases/$(database)/documents/ids/$(id)).data.uid;
+    }
+
+    function uidDoIdTeste(id) {
+      return get(/databases/$(database)/documents/ids-teste/$(id)).data.uid;
+    }
+
+    // Perfis: o cliente pode salvar dados de apresentação/economia já existentes,
+    // mas nunca pode criar ou alterar a contagem competitiva de abates.
+    match /perfis/{uid} {
+      allow read: if logado() && request.auth.uid == uid;
+      allow create: if logado()
+        && request.auth.uid == uid
+        && !request.resource.data.keys().hasAny(['kills', 'marcosAbates']);
+      allow update: if logado()
+        && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['kills', 'marcosAbates']);
+      allow delete: if false;
+
+      match /sessoesAbates/{sessaoId} {
+        allow get, list: if logado() && request.auth.uid == uid;
+        // A escrita será feita pelo backend após validação autoritativa da partida.
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /perfis-teste/{uid} {
+      allow read: if logado() && request.auth.uid == uid;
+      allow create: if logado()
+        && request.auth.uid == uid
+        && !request.resource.data.keys().hasAny(['kills', 'marcosAbates']);
+      allow update: if logado()
+        && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['kills', 'marcosAbates']);
+      allow delete: if false;
+
+      match /sessoesAbates/{sessaoId} {
+        allow get, list: if logado() && request.auth.uid == uid;
+        allow create, update, delete: if false;
+      }
+    }
+
+    // IDs públicos para busca por número; só o titular pode reservar o próprio ID.
+    match /ids/{id} {
+      allow get: if logado();
+      allow list: if false;
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['uid', 'criado'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.criado == request.time
+        && id.matches('^[0-9]{9}$');
+      allow update, delete: if false;
+    }
+
+    match /ids-teste/{id} {
+      allow get: if logado();
+      allow list: if false;
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['uid', 'criado'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.criado == request.time
+        && id.matches('^[0-9]{9}$');
+      allow update, delete: if false;
+    }
+
+    // Pedidos de amizade: somente participantes podem consultar/alterar.
+    match /amizades/{amizadeId} {
+      allow get, list: if logado()
+        && (resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid);
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly([
+          'fromUid', 'toUid', 'fromId', 'toId', 'fromName', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'fromUid', 'toUid', 'fromId', 'toId', 'fromName', 'status', 'createdAt'
+        ])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.fromId is int
+        && request.resource.data.toId is int
+        && uidDoId(string(request.resource.data.fromId)) == request.auth.uid
+        && uidDoId(string(request.resource.data.toId)) == request.resource.data.toUid
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 24
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update: if logado()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'toName', 'acceptedAt'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.toName is string
+        && request.resource.data.toName.size() <= 24
+        && request.resource.data.acceptedAt == request.time;
+      allow delete: if logado()
+        && (resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid);
+    }
+
+    match /amizades-teste/{amizadeId} {
+      allow get, list: if logado()
+        && (resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid);
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly([
+          'fromUid', 'toUid', 'fromId', 'toId', 'fromName', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'fromUid', 'toUid', 'fromId', 'toId', 'fromName', 'status', 'createdAt'
+        ])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.fromId is int
+        && request.resource.data.toId is int
+        && uidDoIdTeste(string(request.resource.data.fromId)) == request.auth.uid
+        && uidDoIdTeste(string(request.resource.data.toId)) == request.resource.data.toUid
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 24
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update: if logado()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'toName', 'acceptedAt'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.toName is string
+        && request.resource.data.toName.size() <= 24
+        && request.resource.data.acceptedAt == request.time;
+      allow delete: if logado()
+        && (resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid);
+    }
+
+    // Ranking é público para leitura, mas cliente não pode enviar kills.
+    // Apenas backend com Admin SDK poderá publicar placares verificados.
+    match /{rankingCollection}/{uid} {
+      allow read: if rankingCollection.matches(
+        '^ranking-mensal-[0-9]{4}-(0[1-9]|1[0-2])(-teste)?$'
+      );
+      allow write: if false;
+    }
+
+    // Inventário permanente: o dono da conta lê; só backend concede itens.
+    match /inventarios-premios/{uid}/itens/{itemId} {
+      allow get, list: if logado() && request.auth.uid == uid;
+      allow create, update, delete: if false;
+    }
+    match /inventarios-premios-teste/{uid}/itens/{itemId} {
+      allow get, list: if logado() && request.auth.uid == uid;
+      allow create, update, delete: if false;
+    }
+
+    // Presentes: leitura pelo jogo; somente a conta verificada do dono envia.
+    match /presentes/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if dono();
+      allow delete: if false;
+    }
+    match /presentes-teste/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if dono();
+      allow delete: if false;
+    }
+
+    match /dono/{doc} {
+      allow get: if dono();
+      allow list, write: if false;
+    }
+  }
+}
