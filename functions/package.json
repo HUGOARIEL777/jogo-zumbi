@@ -4,7 +4,7 @@
   "private": true,
   "description": "Núcleo de ranking, validação do protocolo de partidas e testes das regras Firestore; ainda não é servidor implantável.",
   "scripts": {
-    "test": "node --test test/monthly-rewards.test.js test/protocol.test.js",
+    "test": "node --test test/monthly-rewards.test.js test/protocol.test.js test/firebase-config.test.js",
     "test:rules": "node --test test/firestore.rules.test.js"
   },
   "devDependencies": {
