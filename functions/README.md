@@ -1,45 +1,62 @@
 # Núcleo backend do Noite Sombria
 
-Este diretório contém lógica pura e testes automatizados para o fechamento mensal, validação inicial do protocolo de partidas e preparação dos prêmios. **Ainda não contém um servidor de partidas implantável nem uma Cloud Function pronta para produção.**
+Este diretório contém:
+- lógica determinística do ranking e dos prêmios mensais;
+- validação inicial do envelope do protocolo multiplayer;
+- Cloud Function agendada para fechar o ranking e conceder os prêmios permanentes;
+- testes unitários e testes das regras Firestore.
 
 ## Validar
 
 Na pasta `functions/`:
 
 ```sh
+npm install
 npm test
+npm run test:rules
 ```
 
-## Protocolo de partidas — etapa atual
+Os testes de regras precisam do Firestore Emulator, iniciado pela configuração da raiz com Firebase CLI.
 
-- `src/protocol.js` valida o envelope v1, tipos de mensagem, campos permitidos e limites básicos dos comandos de entrada.
-- `SequenceGuard` rejeita sequência repetida ou fora de ordem por conexão.
-- `test/protocol.test.js` cobre mensagens válidas, campos autoritativos proibidos, valores fora dos limites e replay.
+## Fechamento mensal e prêmios
 
-**Limite:** esse validador não autentica Firebase ID tokens, não mantém estado de partida, não simula zumbis e não calcula abates. É apenas a primeira camada de validação; não deve ser exposto como servidor de jogo.
+A função `monthlyRankingClose` em `src/index.js` executa às 00:05 do primeiro dia de cada mês no fuso `America/Fortaleza`. Ela:
+1. calcula o mês anterior;
+2. lê `estatisticas-mensais/{AAAA-MM}/jogadores`;
+3. ordena todos os jogadores por abates e UID (desempate lexicográfico);
+4. publica `ranking-mensal-AAAA-MM`;
+5. concede os itens em `inventarios-premios/{uid}/itens/{codigo}`.
 
-## Limite de segurança obrigatório
+Os documentos de inventário usam IDs estáveis e transações que não substituem um item já existente. Os prêmios são permanentes e não dependem de o jogador continuar no TOP 3.
 
-O navegador atualmente simula a partida e contabiliza abates. Uma transação Firestore e um campo enviado pelo cliente não provam que os abates aconteceram. Portanto:
+Premiação:
+- TOP 1: `icone-campeao-dourado`, `skin-lendaria`, `skin-arma-lendaria`;
+- TOP 2: `icone-segundo-prata`;
+- TOP 3: `icone-terceiro-bronze`.
 
-- Não passar o ranking atual do navegador para `buildMonthlyAwards`.
-- O argumento `source: 'authoritative'` é uma trava de programação, não uma autenticação; só a camada de servidor pode decidir fornecê-lo após validar eventos de partida confiáveis.
-- Antes de conceder itens, implementar autenticação de conexões, simulação/validação autoritativa, persistência idempotente, fechamento mensal agendado e regras Firestore que impeçam o cliente de escrever ranking e inventário.
-- Os IDs determinísticos dos prêmios permitem que a futura gravação use criação idempotente por mês/UID/item. A gravação real ainda não foi implementada.
+## Limite de segurança — bloqueio para uso competitivo
 
-O fuso mensal é `America/Fortaleza`. O desempate nesta primeira versão é por UID em ordem lexicográfica; essa regra precisa ser aceita antes de ser usada num ranking público competitivo.
+A Cloud Function **não aceita kills enviados pelo navegador**. Ela só lê a coleção `estatisticas-mensais`, que não concede escrita aos clientes nas regras Firestore. Somente código confiável usando Admin SDK pode alimentar essa coleção.
 
-## Regras Firestore preparadas para revisão (não implantar ainda)
+O jogo atual ainda simula zumbis e contabiliza abates no navegador/host PeerJS. Portanto, ainda falta implementar o servidor autoritativo de partidas que autentique jogadores, processe entradas, simule/valide mortes e grave as estatísticas mensais por Admin SDK. Enquanto esse produtor não existir e for testado, a coleção poderá estar vazia e o fechamento não representa uma competição real.
 
-O arquivo `../firestore.rules` foi adicionado à branch como proposta restritiva:
-- leitura de ranking liberada e escrita do cliente bloqueada;
-- contagem de abates e sessões protegidas contra gravação pelo navegador;
-- inventário permanente legível pelo próprio UID, com concessão exclusiva pelo backend;
-- amizades limitadas aos dois participantes e validadas pelos IDs reservados;
-- coleções públicas e `-teste` separadas.
+O validador `src/protocol.js` continua sendo apenas uma camada inicial: não autentica Firebase ID tokens, não mantém estado de partida e não simula o jogo.
 
-**Não publicar essas regras no Firebase atual ainda.** O cliente ainda executa transações de pontuação diretamente no Firestore. Aplicar as regras antes de migrar esse fluxo fará a sincronização de abates falhar.
+## Regras Firestore
 
-## Publicação no servidor de teste
+`../firestore.rules` bloqueia escrita de ranking, sessões de abates, estatísticas autoritativas e inventário pelo cliente. Os testes incluem uma tentativa de forjar `estatisticas-mensais`.
 
-A rota publicada `/teste/` ainda aponta para a cópia antiga de `teste/index.html`. A página de integração está na raiz da branch de revisão e não foi implantada na rota de teste. Não copiar essa página para o site de teste até adaptar a persistência ao backend e confirmar um projeto Firebase de teste isolado: hoje o HTML aponta para o projeto Firebase existente, compartilhado pela versão pública.
+**Não implantar as regras no Firebase público.** A página do jogo ainda possui fluxo de sincronização legado que tenta atualizar kills diretamente; ele precisa ser migrado para o servidor autoritativo.
+
+## Implantação
+
+`firebase.json` agora declara `functions/` como fonte de Cloud Functions e o pacote usa Node.js 20. Isso prepara a estrutura de deploy, mas **nenhuma função foi implantada**.
+
+Antes de implantar:
+1. confirmar projeto Firebase de teste isolado;
+2. ativar o plano/billing e permissões necessárias;
+3. implementar e testar o produtor autoritativo de `estatisticas-mensais`;
+4. executar testes unitários, Emulator e integração;
+5. implantar somente no projeto de teste.
+
+A página `/teste/` e o Firebase público não devem ser atualizados até concluir essas etapas.
