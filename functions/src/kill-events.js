@@ -83,12 +83,21 @@ function createKillEventHandler({
 
     const event = validation.value;
     const month = fortalezaMonth(event.timestamp);
-    const eventRef = db.collection('eventos-abates-verificados').doc(event.eventId);
+    const eventRef = db.collection('eventos-abates-verificados')
+      .doc(`${event.matchId}_${event.eventId}`);
+    const matchRef = db.collection('partidas-autoritativas').doc(event.matchId);
     const statRef = db.collection('estatisticas-mensais').doc(month)
       .collection('jogadores').doc(event.uid);
 
     try {
       const result = await db.runTransaction(async (tx) => {
+        const matchSnapshot = await tx.get(matchRef);
+        if (!matchSnapshot.exists) return { rejected: 'match-not-found' };
+        const match = matchSnapshot.data();
+        if (!match || match.status !== 'running' ||
+            !Array.isArray(match.playerUids) || !match.playerUids.includes(event.uid)) {
+          return { rejected: 'player-not-in-active-match' };
+        }
         const prior = await tx.get(eventRef);
         if (prior.exists) return { duplicate: true };
         tx.create(eventRef, {
@@ -102,6 +111,11 @@ function createKillEventHandler({
         }, { merge: true });
         return { duplicate: false };
       });
+      if (result.rejected) {
+        res.status(result.rejected === 'match-not-found' ? 404 : 403)
+          .json({ error: result.rejected });
+        return;
+      }
       res.status(result.duplicate ? 200 : 201).json({
         accepted: true, duplicate: result.duplicate, month
       });
