@@ -29,7 +29,7 @@ function buildMonthlyAwards({ month, ranking, source } = {}) {
   if (source !== 'authoritative') {
     throw new Error('Ranking não autoritativo: premiação bloqueada.');
   }
-  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) {
+  if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month || '')) {
     throw new TypeError('Mês inválido; use AAAA-MM.');
   }
   if (!Array.isArray(ranking)) throw new TypeError('ranking precisa ser uma lista');
