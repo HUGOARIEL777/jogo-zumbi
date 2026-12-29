@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  signKillEvent, validateKillEvent, fortalezaMonth
+  signKillEvent, validateKillEvent, fortalezaMonth, createKillEventHandler
 } = require('../src/kill-events');
 
 const secret = 'test-secret-that-is-at-least-32-characters-long';
@@ -39,63 +39,117 @@ test('rejeita evento expirado, campos extras e identificadores inválidos', () =
     signKillEvent({ ...event, uid: 'x' }, secret), secret, now).error, 'invalid-event');
 });
 
+test('rejeita segredo ausente ou curto', () => {
+  assert.equal(validateKillEvent(event, signKillEvent(event, secret), '', now).error,
+    'server-secret-not-configured');
+  assert.equal(validateKillEvent(event, signKillEvent(event, secret), 'short', now).status, 503);
+});
+
 test('deriva o mês no fuso de Fortaleza', () => {
   assert.equal(fortalezaMonth(Date.parse('2027-01-01T02:59:59.000Z')), '2026-12');
   assert.equal(fortalezaMonth(Date.parse('2027-01-01T03:00:00.000Z')), '2027-01');
 });
 
+function makeResponse() {
+  return {
+    code: 0,
+    body: null,
+    headers: {},
+    set(name, value) { this.headers[name] = value; return this; },
+    status(code) { this.code = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+}
 
-test('grava evento e incremento mensal na mesma transação; reenvio não incrementa', async () => {
+function makeDb() {
   const docs = new Map();
-  let increments = 0;
-  const statWrites = [];
+  const increments = [];
+  const ref = (key) => ({ key });
   const db = {
+    docs,
+    increments,
     collection(name) {
       return {
         doc(id) {
+          const key = `${name}/${id}`;
           return {
-            collection(sub) {
+            key,
+            collection(child) {
               return {
-                doc(uid) {
-                  const key = `${name}/${id}/${sub}/${uid}`;
-                  return {
-                    key,
-                    async get() { return { exists: docs.has(key) }; }
-                  };
-                }
+                doc(childId) { return ref(`${key}/${child}/${childId}`); }
               };
-            },
-            async get() { return { exists: docs.has(`${name}/${id}`) }; }
+            }
           };
         }
       };
     },
-    async runTransaction(fn) {
+    async runTransaction(callback) {
+      const writes = [];
       const tx = {
-        async get(ref) { return { exists: docs.has(ref.key || 'eventos-abates-verificados/' + event.eventId) }; },
-        create(ref, value) { docs.set(ref.key || 'eventos-abates-verificados/' + event.eventId, value); },
-        set(ref, value) { increments += 1; statWrites.push(value); }
+        async get(documentRef) {
+          return { exists: docs.has(documentRef.key) };
+        },
+        create(documentRef, value) {
+          writes.push(() => docs.set(documentRef.key, value));
+        },
+        set(documentRef, value) {
+          writes.push(() => {
+            const old = docs.get(documentRef.key) || { kills: 0 };
+            const next = { ...old, ...value };
+            if (value.kills && value.kills.__increment === true) {
+              next.kills = old.kills + value.kills.by;
+            }
+            docs.set(documentRef.key, next);
+            increments.push(documentRef.key);
+          });
+        }
       };
-      return fn(tx);
+      const result = await callback(tx);
+      writes.forEach((write) => write());
+      return result;
     }
   };
-  const { createKillEventHandler } = require('../src/kill-events');
-  const req = {
-    method: 'POST', body: event,
-    get(name) { return name === 'x-game-signature' ? signKillEvent(event, secret) : undefined; }
-  };
-  const responses = [];
-  const makeRes = () => ({
-    set() { return this; },
-    status(code) { this.code = code; return this; },
-    json(value) { responses.push({ code: this.code, value }); return this; }
-  });
-  const handler = createKillEventHandler({ db, secret, clock: () => now });
-  await handler(req, makeRes());
-  await handler(req, makeRes());
-  assert.equal(responses[0].code, 201);
-  assert.equal(responses[1].code, 200);
-  assert.equal(responses[1].value.duplicate, true);
-  assert.equal(increments, 1);
-  assert.equal(statWrites.length, 1);
+  return db;
+}
+
+test('grava evento e incremento mensal na mesma transação; reenvio não incrementa', async () => {
+  const db = makeDb();
+  const fieldValue = { increment: (by) => ({ __increment: true, by }) };
+  const originalLoad = require('firebase-admin/firestore');
+  // O handler usa FieldValue.increment; substituímos apenas a dependência do teste
+  // mantendo o formato do sentinel esperado pelo fake Firestore.
+  const firestoreModule = require.cache[require.resolve('firebase-admin/firestore')];
+  const previousExports = firestoreModule && firestoreModule.exports;
+  if (firestoreModule) firestoreModule.exports = { ...previousExports, FieldValue: fieldValue };
+
+  try {
+    const handler = createKillEventHandler({ db, secret, clock: () => now });
+    const req = {
+      method: 'POST', body: event,
+      get(name) { return name === 'x-game-signature' ? signKillEvent(event, secret) : undefined; }
+    };
+    const first = makeResponse();
+    const second = makeResponse();
+    await handler(req, first);
+    await handler(req, second);
+
+    assert.equal(first.code, 201);
+    assert.equal(first.body.duplicate, false);
+    assert.equal(second.code, 200);
+    assert.equal(second.body.duplicate, true);
+    assert.equal(db.docs.get(`eventos-abates-verificados/${event.eventId}`).uid, event.uid);
+    assert.equal(db.docs.get('estatisticas-mensais/2026-12/jogadores/firebaseUid_123456').kills, 1);
+    assert.equal(db.increments.length, 1);
+  } finally {
+    if (firestoreModule) firestoreModule.exports = previousExports;
+  }
+});
+
+test('endpoint rejeita métodos diferentes de POST sem consultar o Firestore', async () => {
+  const handler = createKillEventHandler({ db: makeDb(), secret, clock: () => now });
+  const response = makeResponse();
+  await handler({ method: 'GET', get() {} }, response);
+  assert.equal(response.code, 405);
+  assert.equal(response.headers.Allow, 'POST');
+  assert.deepEqual(response.body, { error: 'method-not-allowed' });
 });
