@@ -64,7 +64,10 @@ function fortalezaMonth(timestamp) {
   return `${year}-${month}`;
 }
 
-function createKillEventHandler({ db, secret, clock = Date.now }) {
+function createKillEventHandler({
+  db, secret, clock = Date.now,
+  increment = (amount) => require('firebase-admin/firestore').FieldValue.increment(amount)
+}) {
   if (!db) throw new TypeError('Firestore Admin é obrigatório');
   return async (req, res) => {
     if (req.method !== 'POST') {
@@ -94,7 +97,7 @@ function createKillEventHandler({ db, secret, clock = Date.now }) {
         });
         tx.set(statRef, {
           uid: event.uid,
-          kills: require('firebase-admin/firestore').FieldValue.increment(1),
+          kills: increment(1),
           updatedAt: require('firebase-admin/firestore').FieldValue.serverTimestamp()
         }, { merge: true });
         return { duplicate: false };
