@@ -62,3 +62,17 @@ Antes de implantar:
 5. implantar somente no projeto de teste.
 
 A página `/teste/` e o Firebase público não devem ser atualizados até concluir essas etapas.
+
+
+## Núcleo inicial de partidas autoritativas
+
+O módulo `src/match-engine.js` introduz uma camada de coordenação mantida no servidor:
+- criação de sala, entrada de jogadores (limite de quatro) e início exclusivo pelo host;
+- estado de partida e sequência crescente de comandos por jogador;
+- processamento de comandos em ticks do servidor;
+- contabilização de morte somente quando `resolveShot`, executado no servidor, retorna um zombie resolvido; o pacote do navegador não contém um contador de abates aceito pelo núcleo;
+- encerramento de partida e proteção contra pontuar duas vezes o mesmo ID de zumbi.
+
+**Limitação importante:** este é o núcleo de coordenação e seu contrato de integração, não o servidor de jogo completo. As funções `createWorld`, `applyInput` e `resolveShot` ainda precisam receber a implementação real de mapa, colisão, movimento, munição, cadência, linha de visão e IA dos zumbis. O código atual do navegador/PeerJS ainda é o fluxo legado e não foi conectado a este módulo. Portanto, ainda não é seguro atribuir ranking competitivo com base no jogo atual.
+
+O módulo é coberto por `test/match-engine.test.js`, incluído em `npm test`. Antes de qualquer implantação, será necessário integrar um processo de jogo confiável (por exemplo, serviço persistente no Cloud Run), autenticação Firebase dos jogadores, persistência transacional de partidas e testes de integração no projeto Firebase de teste. Nenhuma implantação foi realizada.
