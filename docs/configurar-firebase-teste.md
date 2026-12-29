@@ -1,42 +1,50 @@
-# Configurar o Firebase exclusivo do servidor de teste
+# Configurar e validar o Firebase exclusivo do servidor de teste
 
-## Estado atual confirmado
+## Estado confirmado na branch de integração
 
-Na branch `integracao-publico-review`, tanto `index.html` quanto `teste/index.html` inicializam o projeto `noite-sombria-63714`. O sufixo `-teste` nas coleções não isola Authentication, regras, cotas nem o banco.
+A página `teste/index.html` já contém a configuração Web do projeto de teste:
 
-**Não publique regras nem funções no projeto atual.** A página pública e a de teste ainda compartilham o mesmo Firebase.
+- Projeto de teste: `noite-sombria-teste-2026`
+- Projeto público: `noite-sombria-63714`
+- O código da página de teste inicializa o projeto `noite-sombria-teste-2026` e interrompe a execução se detectar o ID público.
+- O script `scripts/check-environment-isolation.js` compara os dois projectIds.
 
-## Ação necessária no Console Firebase
+Isso confirma a separação configurada no código-fonte. **Não confirma que Authentication e Firestore já foram ativados no Console, nem que o site publicado já recebeu esta versão.**
 
-Esta etapa exige acesso do proprietário ao Console Firebase; não pode ser concluída apenas por uma alteração no GitHub.
+## Configuração manual no Console Firebase
 
-1. Abra https://console.firebase.google.com/ e crie um projeto separado, por exemplo `noite-sombria-teste`.
-2. Nesse projeto novo, adicione um aplicativo Web chamado `Noite Sombria - Teste`.
-3. Ative Authentication > Sign-in method > Google.
-4. Crie o banco Firestore em modo de produção (não use regras abertas).
-5. Em Authentication > Settings > Authorized domains, adicione `hugoariel777.github.io`.
-6. Copie a configuração Web do aplicativo novo. Ela contém `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId` e `appId`.
+Abra https://console.firebase.google.com/ e selecione o projeto **noite-sombria-teste-2026**.
 
-A configuração Web é identificador público do aplicativo, não uma senha. Nunca envie credenciais de conta, chave privada de service account ou arquivo JSON de service account.
+1. Em **Authentication > Sign-in method**, habilite o provedor **Google**.
+2. Em **Authentication > Settings > Authorized domains**, confirme que `hugoariel777.github.io` está autorizado.
+3. Em **Firestore Database**, crie o banco de dados em modo de produção, escolhendo a região adequada ao projeto.
+4. Não cole regras abertas como `allow read, write: if true`.
+5. Não altere nem exclua o projeto público `noite-sombria-63714`.
 
-## O que falta para terminar a separação
+A configuração Web já foi inserida na página de teste. Não é necessário enviar novamente a apiKey. Não envie senha, chave privada nem arquivo JSON de service account.
 
-Depois de criar o projeto, precisamos substituir **somente** o objeto passado a `firebase.initializeApp(...)` em `teste/index.html` pelos valores do aplicativo novo. Não altere a configuração de `index.html`.
+## Incompatibilidades que precisam ser resolvidas antes de implantar as regras
 
-Em seguida:
-- executar `node scripts/check-environment-isolation.js` e confirmar dois projectIds diferentes;
-- rodar os testes das regras com Firebase Emulator;
-- aplicar `firestore.rules` apenas ao projeto novo;
-- validar login Google, criação/leitura de perfil, pedidos de amizade, ranking e leitura do inventário no endereço de teste;
-- manter a publicação do site de teste separada da publicação da raiz.
+A revisão do código atual encontrou dois bloqueios funcionais:
 
-## Bloqueios que permanecem
+1. O cliente ainda salva o objeto completo do perfil, incluindo `kills`, e grava diretamente em `ranking-teste`. As regras preparadas bloqueiam escrita de abates pelo cliente e só liberam leitura em coleções com nome `ranking-mensal-AAAA-MM` (com sufixo opcional `-teste`). Portanto, o fluxo atual de perfil/ranking não é compatível com as regras novas.
+2. A concessão segura de abates, moedas por marcos e prêmios permanentes exige backend confiável (Cloud Functions/Admin SDK) e validação de partidas. O pacote atual `functions/` ainda se descreve como núcleo de testes, não como servidor implantável.
 
-- Não mesclar o PR para a branch que publica o site público.
-- Não implantar regras nem Cloud Functions em `noite-sombria-63714`.
-- Não afirmar que o site de teste está isolado até o script de isolamento passar e os fluxos acima serem testados.
-- O GitHub Pages só exibirá a versão nova quando o método de publicação da pasta `/teste/` executar a partir da branch configurada para Pages. Uma alteração na branch de revisão não atualiza automaticamente o site publicado.
+**Não implante `firestore.rules` ainda**, nem no projeto novo, até corrigirmos e testarmos o fluxo do cliente e implementarmos a gravação autoritativa. Aplicar as regras agora pode fazer login/perfil/ranking falharem.
 
-## Próximo passo objetivo
+## Próximas etapas técnicas
 
-O proprietário cria o projeto Firebase separado e fornece **somente a configuração Web desse aplicativo de teste** (os seis campos listados acima). Com isso, podemos configurar `teste/index.html`, validar o isolamento e então publicar exclusivamente a pasta de teste.
+1. Migrar o salvamento do perfil para campos não competitivos, sem enviar `kills` do navegador.
+2. Migrar a leitura do ranking para a coleção mensal correta e remover a escrita direta pelo cliente.
+3. Implementar a função backend que valida o resultado de partida, atualiza kills e concede cada marco de 100 abates uma única vez, com transação idempotente.
+4. Implementar a concessão permanente de itens de TOP 1, TOP 2 e TOP 3 no inventário do jogador.
+5. Testar regras e funções no Firebase Emulator.
+6. Configurar segredos/credenciais de deploy somente no ambiente de teste e publicar exclusivamente a pasta `/teste/`.
+7. Fazer teste manual de login Google, perfil, amizades, ranking mensal e inventário no site publicado.
+
+## Segurança e publicação
+
+- Nunca implantar regras ou funções no projeto `noite-sombria-63714` durante esta fase.
+- Não mesclar a integração na branch que publica a raiz do GitHub Pages.
+- O GitHub Pages não atualiza automaticamente com commits feitos apenas na branch de revisão.
+- Considerar o servidor de teste pronto somente após CI, Emulator e testes manuais no endereço publicado.
