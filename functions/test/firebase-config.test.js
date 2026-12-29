@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { replaceTestFirebaseConfig } = require('../scripts/configure-test-firebase');
+const { replaceTestFirebaseConfig } = require('../../scripts/configure-test-firebase');
 const publicHtml = 'firebase.initializeApp({projectId:"noite-sombria-publico"});';
 const testHtml = '<script>firebase.initializeApp({apiKey:"old",projectId:"noite-sombria-publico"});</script>';
 const config = {apiKey:'web-key',authDomain:'noite-sombria-teste.firebaseapp.com',projectId:'noite-sombria-teste',storageBucket:'noite-sombria-teste.appspot.com',messagingSenderId:'123456',appId:'1:123456:web:abcdef'};
