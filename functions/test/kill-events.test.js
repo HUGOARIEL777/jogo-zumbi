@@ -109,6 +109,9 @@ function makeDb() {
       return result;
     }
   };
+  docs.set('partidas-autoritativas/match_abcdefgh', {
+    status: 'running', playerUids: ['firebaseUid_123456']
+  });
   return db;
 }
 
@@ -131,7 +134,7 @@ test('grava evento e incremento mensal na mesma transação; reenvio não increm
   assert.equal(first.body.duplicate, false);
   assert.equal(second.code, 200);
   assert.equal(second.body.duplicate, true);
-  assert.equal(db.docs.get(`eventos-abates-verificados/${event.eventId}`).uid, event.uid);
+  assert.equal(db.docs.get(`eventos-abates-verificados/${event.matchId}_${event.eventId}`).uid, event.uid);
   assert.equal(db.docs.get('estatisticas-mensais/2026-12/jogadores/firebaseUid_123456').kills, 1);
   assert.equal(db.increments.length, 1);
 });
@@ -143,4 +146,39 @@ test('endpoint rejeita métodos diferentes de POST sem consultar o Firestore', a
   assert.equal(response.code, 405);
   assert.equal(response.headers.Allow, 'POST');
   assert.deepEqual(response.body, { error: 'method-not-allowed' });
+});
+
+
+test('rejeita evento assinado para UID que não participa da partida', async () => {
+  const db = makeDb();
+  db.docs.set('partidas-autoritativas/match_abcdefgh', {
+    status: 'running', playerUids: ['outroUid_123456']
+  });
+  const handler = createKillEventHandler({
+    db, secret, clock: () => now,
+    increment: (by) => ({ __increment: true, by })
+  });
+  const response = makeResponse();
+  await handler({
+    method: 'POST', body: event,
+    get(name) { return name === 'x-game-signature' ? signKillEvent(event, secret) : undefined; }
+  }, response);
+  assert.equal(response.code, 403);
+  assert.deepEqual(response.body, { error: 'player-not-in-active-match' });
+  assert.equal(db.increments.length, 0);
+});
+
+test('rejeita evento para partida inexistente ou encerrada', async () => {
+  const db = makeDb();
+  db.docs.set('partidas-autoritativas/match_abcdefgh', {
+    status: 'completed', playerUids: ['firebaseUid_123456']
+  });
+  const handler = createKillEventHandler({ db, secret, clock: () => now });
+  const response = makeResponse();
+  await handler({
+    method: 'POST', body: event,
+    get(name) { return name === 'x-game-signature' ? signKillEvent(event, secret) : undefined; }
+  }, response);
+  assert.equal(response.code, 403);
+  assert.equal(db.increments.length, 0);
 });
