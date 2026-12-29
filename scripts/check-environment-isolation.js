@@ -19,8 +19,8 @@ if (publicProject === testProject) {
   process.exit(1);
 }
 
-if (!/const\s+TESTE\s*=\s*true/.test(testHtml)) {
-  throw new Error('A página /teste/ não está marcada explicitamente como ambiente de teste.');
+if (!/const\s+TESTE\s*=\s*location\.pathname\.includes\(['"]\/teste\/['"]\)/.test(testHtml)) {
+  throw new Error('A página /teste/ não ativa o modo de teste explicitamente pelo caminho /teste/.');
 }
 if (!/const\s+SUF\s*=\s*TESTE\s*\?\s*'-teste'/.test(testHtml)) {
   throw new Error('A página /teste/ não está usando o sufixo de coleções -teste.');
