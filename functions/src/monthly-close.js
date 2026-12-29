@@ -9,8 +9,15 @@ function previousMonthKey(now = new Date()) {
   return `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-function rankPlayers(statDocuments) {
+function assertMonthlyStatsAvailable(statDocuments) {
   if (!Array.isArray(statDocuments)) throw new TypeError('estatísticas precisam ser uma lista');
+  if (statDocuments.length === 0) {
+    throw new Error('Fechamento mensal bloqueado: nenhuma estatística autoritativa encontrada.');
+  }
+}
+
+function rankPlayers(statDocuments) {
+  assertMonthlyStatsAvailable(statDocuments);
   const seen = new Set();
   const players = statDocuments.map((doc) => {
     const uid = doc && typeof doc.id === 'string' ? doc.id : '';
@@ -37,4 +44,4 @@ function createMonthlyClosePlan(month, statDocuments) {
   })), awards };
 }
 
-module.exports = { previousMonthKey, rankPlayers, createMonthlyClosePlan };
+module.exports = { previousMonthKey, assertMonthlyStatsAvailable, rankPlayers, createMonthlyClosePlan };
