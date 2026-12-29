@@ -20,7 +20,7 @@ function monthKey(date = new Date()) {
 }
 
 const PRIZES_BY_POSITION = Object.freeze({
-  1: Object.freeze(['icone-campeao-dourado', 'skin-arma-lendaria']),
+  1: Object.freeze(['icone-campeao-dourado', 'skin-lendaria', 'skin-arma-lendaria']),
   2: Object.freeze(['icone-segundo-prata']),
   3: Object.freeze(['icone-terceiro-bronze'])
 });
