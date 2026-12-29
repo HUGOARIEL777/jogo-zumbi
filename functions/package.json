@@ -2,9 +2,9 @@
   "name": "noite-sombria-backend-core",
   "version": "0.1.0",
   "private": true,
-  "description": "Núcleo de ranking e testes das regras Firestore; não implanta funções de produção.",
+  "description": "Núcleo de ranking, validação do protocolo de partidas e testes das regras Firestore; ainda não é servidor implantável.",
   "scripts": {
-    "test": "node --test test/monthly-rewards.test.js",
+    "test": "node --test test/monthly-rewards.test.js test/protocol.test.js",
     "test:rules": "node --test test/firestore.rules.test.js"
   },
   "devDependencies": {
