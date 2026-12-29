@@ -227,7 +227,7 @@ function spawn(k){const t=KIND[k],hp=k==='B'?t.hp+(wave-5)*10:t.hp+(wave>3?wave-
 function next(){wave++;z=[];fall=[];const n=4+wave*2+others.size*3;for(let i=0;i<n;i++)spawn(wave>2&&i%5===0?'g':wave>1&&i%3===0?'r':'c');
 if(wave%5===0)spawn('B');items=[{...free(),k:'v'},{...free(),k:'m'},{...free(),k:'m'}];
 msg='Onda '+wave;const novo=WP.findIndex(w=>w.from===wave&&wave>1);if(novo>0){gun=novo;reload=0;msg+=' · '+WP[novo].n+' liberada!'}if(wave%5===0)msg='Onda '+wave+' · O CHEFÃO chegou!';pause=2.2}
-function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}p={x:11.5,y:10.5,a:0,hp:100,am:WP.map(w=>w.max),res:[1/0,120,600]};perfil.partidas++;salva();ondaVista=0;nivelAntes=nivel(xpDe(perfil));contado=0;gun=0;myK=0;pitch=0;wave=0;kills=0;reload=cool=0;ft=0;next();run=true;$('ov').hidden=true}
+function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}if(logado&&novaSessaoAbates)novaSessaoAbates();p={x:11.5,y:10.5,a:0,hp:100,am:WP.map(w=>w.max),res:[1/0,120,600]};perfil.partidas++;salva();ondaVista=0;nivelAntes=nivel(xpDe(perfil));contado=0;gun=0;myK=0;pitch=0;wave=0;kills=0;reload=cool=0;ft=0;next();run=true;$('ov').hidden=true}
 // placar: abates de cada jogador, do maior para o menor
 const placar=()=>[{n:myN,k:myK,eu:true},...[...others.values()].map(o=>({n:o.n,k:o.k||0,apelido:o.apelido}))].sort((a,b)=>b.k-a.k).map(q=>({...q,nome:q.eu?meuNome||'Você':q.apelido||'Jogador '+q.n}));
 // nome do jogador, guardado no aparelho
