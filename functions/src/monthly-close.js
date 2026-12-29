@@ -14,7 +14,7 @@ function rankPlayers(statDocuments) {
   const seen = new Set();
   const players = statDocuments.map((doc) => {
     const uid = doc && typeof doc.id === 'string' ? doc.id : '';
-    const data = doc && doc.data && typeof doc.data === 'object' ? doc.data : doc;
+    const data = doc && typeof doc.data === 'function' ? doc.data() : (doc && doc.data && typeof doc.data === 'object' ? doc.data : doc);
     const kills = data && data.kills;
     if (!uid || !Number.isSafeInteger(kills) || kills < 0) {
       throw new TypeError('Estatística autoritativa inválida.');
