@@ -55,6 +55,11 @@ function validateKillEvent(body, signature, secret, now = Date.now()) {
   return { ok: true, value: body };
 }
 
+function eventDocumentId(matchId, eventId) {
+  // Hash da tupla evita colisões causadas por separadores presentes nos IDs.
+  return crypto.createHash('sha256').update(`${matchId}\\n${eventId}`, 'utf8').digest('hex');
+}
+
 function fortalezaMonth(timestamp) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit'
@@ -84,7 +89,7 @@ function createKillEventHandler({
     const event = validation.value;
     const month = fortalezaMonth(event.timestamp);
     const eventRef = db.collection('eventos-abates-verificados')
-      .doc(`${event.matchId}_${event.eventId}`);
+      .doc(eventDocumentId(event.matchId, event.eventId));
     const matchRef = db.collection('partidas-autoritativas').doc(event.matchId);
     const statRef = db.collection('estatisticas-mensais').doc(month)
       .collection('jogadores').doc(event.uid);
@@ -97,6 +102,15 @@ function createKillEventHandler({
         if (!match || match.status !== 'running' ||
             !Array.isArray(match.playerUids) || !match.playerUids.includes(event.uid)) {
           return { rejected: 'player-not-in-active-match' };
+        }
+        // O evento precisa pertencer ao intervalo real da partida. Sem startedAt,
+        // a partida não é elegível para pontuação competitiva.
+        const startedAt = match.startedAt && typeof match.startedAt.toMillis === 'function'
+          ? match.startedAt.toMillis()
+          : (match.startedAt instanceof Date ? match.startedAt.getTime() : NaN);
+        if (!Number.isFinite(startedAt) || event.timestamp < startedAt ||
+            event.timestamp > clock() + MAX_CLOCK_SKEW_MS) {
+          return { rejected: 'event-outside-match-window' };
         }
         const prior = await tx.get(eventRef);
         if (prior.exists) return { duplicate: true };
@@ -128,5 +142,5 @@ function createKillEventHandler({
 
 module.exports = {
   MAX_CLOCK_SKEW_MS, canonicalPayload, signKillEvent, safeEqualHex,
-  validateKillEvent, fortalezaMonth, createKillEventHandler
+  validateKillEvent, eventDocumentId, fortalezaMonth, createKillEventHandler
 };
