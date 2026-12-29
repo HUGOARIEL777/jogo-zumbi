@@ -5,7 +5,7 @@ const publicHtml = fs.readFileSync('index.html', 'utf8');
 const testHtml = fs.readFileSync('teste/index.html', 'utf8');
 
 function projectId(html, label) {
-  const match = html.match(/projectId\\s*:\\s*["']([^"']+)["']/);
+  const match = html.match(/projectId\s*:\s*["']([^"']+)["']/);
   if (!match) throw new Error(label + ': configuração Firebase com projectId não encontrada.');
   return match[1];
 }
@@ -19,10 +19,10 @@ if (publicProject === testProject) {
   process.exit(1);
 }
 
-if (!/const\\s+TESTE\\s*=\\s*true/.test(testHtml)) {
+if (!/const\s+TESTE\s*=\s*true/.test(testHtml)) {
   throw new Error('A página /teste/ não está marcada explicitamente como ambiente de teste.');
 }
-if (!/const\\s+SUF\\s*=\\s*TESTE\\s*\\?\\s*'-teste'/.test(testHtml)) {
+if (!/const\s+SUF\s*=\s*TESTE\s*\?\s*'-teste'/.test(testHtml)) {
   throw new Error('A página /teste/ não está usando o sufixo de coleções -teste.');
 }
 
