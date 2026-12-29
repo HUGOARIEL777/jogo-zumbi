@@ -1,0 +1,9 @@
+{
+  "name": "noite-sombria-backend-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lógica pura e testes do backend do Noite Sombria; ainda não é uma Cloud Function implantável.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
