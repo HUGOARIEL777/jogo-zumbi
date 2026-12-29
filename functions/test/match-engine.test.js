@@ -56,9 +56,10 @@ test('não aceita input de não participante, sequência repetida nem campo de k
 });
 
 test('abates vêm somente do resolver do servidor e o mesmo zombie não pontua duas vezes', async () => {
-  const { engine, verified } = setup();
+  const { engine, verified, worlds } = setup();
   const match = engine.create(host);
   engine.start(match.matchId, host);
+  worlds[0].nextKill = 'zombie-1'; // resultado calculado pelo mundo autoritativo
   engine.submitInput(match.matchId, host, {
     sequence: 1, type: 'fire', value: { aimX: 0, aimY: 0 }
   });
