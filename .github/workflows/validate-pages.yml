@@ -33,3 +33,5 @@ jobs:
           NODE
       - name: Verificar invariantes do ranking e separação de ambientes
         run: node scripts/validate-game-invariants.js
+      - name: Testar núcleo de prêmios mensais (sem Firebase)
+        run: npm test --prefix functions
