@@ -10,6 +10,17 @@ test('usa o mês de Fortaleza, inclusive na virada UTC', () => {
   assert.equal(monthKey(new Date('2026-03-01T03:00:00.000Z')), '2026-03');
 });
 
+test('aceita somente meses AAAA-MM válidos', () => {
+  for (const month of ['2026-00', '2026-13', '26-03', '2026-3', '2026/03', 'abc']) {
+    assert.throws(() => buildMonthlyAwards({
+      month, source: 'authoritative', ranking: []
+    }), /Mês inválido/);
+  }
+  assert.deepEqual(buildMonthlyAwards({
+    month: '2026-03', source: 'authoritative', ranking: []
+  }), []);
+});
+
 test('bloqueia premiação sem origem autoritativa', () => {
   assert.throws(() => buildMonthlyAwards({
     month: '2026-03',
