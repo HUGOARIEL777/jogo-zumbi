@@ -192,7 +192,7 @@ function spawn(k){const t=KIND[k],hp=k==='B'?t.hp+(wave-5)*10:t.hp+(wave>3?wave-
 function next(){wave++;z=[];fall=[];const n=4+wave*2+others.size*3;for(let i=0;i<n;i++)spawn(wave>2&&i%5===0?'g':wave>1&&i%3===0?'r':'c');
 if(wave%5===0)spawn('B');items=[{...free(),k:'v'},{...free(),k:'m'},{...free(),k:'m'}];
 msg='Onda '+wave;const novo=WP.findIndex(w=>w.from===wave&&wave>1);if(novo>0){gun=novo;reload=0;msg+=' · '+WP[novo].n+' liberada!'}if(wave%5===0)msg='Onda '+wave+' · O CHEFÃO chegou!';pause=2.2}
-function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}p={x:11.5,y:10.5,a:0,hp:100,am:WP.map(w=>w.max),res:[1/0,120,600]};perfil.partidas++;salva();contado=0;gun=0;myK=0;pitch=0;wave=0;kills=0;reload=cool=0;ft=0;next();run=true;$('ov').hidden=true}
+function start(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}novaSessaoAbates();p={x:11.5,y:10.5,a:0,hp:100,am:WP.map(w=>w.max),res:[1/0,120,600]};perfil.partidas++;salva();contado=0;gun=0;myK=0;pitch=0;wave=0;kills=0;reload=cool=0;ft=0;next();run=true;$('ov').hidden=true}
 // placar: abates de cada jogador, do maior para o menor
 const placar=()=>[{n:myN,k:myK,eu:true},...[...others.values()].map(o=>({n:o.n,k:o.k||0,apelido:o.apelido}))].sort((a,b)=>b.k-a.k).map(q=>({...q,nome:q.eu?meuNome||'Você':q.apelido||'Jogador '+q.n}));
 // nome do jogador, guardado no aparelho
@@ -284,7 +284,7 @@ const num=v=>Math.max(0,Math.floor(+v)||0);
 let perfil={};try{perfil=JSON.parse(localStorage.getItem('nzPerfil'))||{}}catch(e){}
 perfil={id:num(perfil.id)||100000000+rnd(900000000),kills:num(perfil.kills),likes:num(perfil.likes),partidas:num(perfil.partidas),bonus:num(perfil.bonus),pago:num(perfil.pago),dia:num(perfil.dia),donas:num(perfil.donas),skin:num(perfil.skin),arma:num(perfil.arma)};
 if(location.hash==='#id1')perfil.id=1; // link do dono: abrir uma vez grava o ID 1 neste aparelho
-let nuvem=()=>{};
+let nuvem=()=>{},novaSessaoAbates=()=>{},persistirAbates=null,idSessaoAbates='';
 const bit=(tipo,i)=>1<<(tipo==='skin'?i:8+i),tem=(tipo,i)=>{const k=(tipo==='skin'?SKINS:ARMAS)[i];return!!k&&(!k.preco||!!(perfil.donas&bit(tipo,i)))};
 // moedas: só do login diário (10 por dia)
 const moedas=()=>Math.max(0,(perfil.bonus|0)+Math.floor((perfil.kills|0)/100)*20-(perfil.pago|0));
@@ -304,7 +304,7 @@ $('pb').onclick=()=>{$('pf').hidden=false;ultimo='';desenhaPerfil()};$('pc').onc
 function bonusDiario(){const d=new Date(),hoje=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();if((perfil.dia|0)>=hoje)return;perfil.dia=hoje;perfil.bonus=(perfil.bonus|0)+10;salva();if(!run&&!peer)$('d').textContent='Login de hoje: você ganhou 10 moedas 🪙';if(!$('cf').hidden)desenhaCofre()}
 setTimeout(bonusDiario);setInterval(bonusDiario,60000);
 // soma os abates ao perfil
-setInterval(()=>{if(myK<contado)contado=0;if(myK>contado){perfil.kills+=myK-contado;contado=myK;salva()}desenhaPerfil()},500);
+setInterval(()=>{if(myK<contado)contado=0;if(myK>contado){const alvo=myK;if(persistirAbates){persistirAbates(alvo).then(ok=>{if(ok){contado=Math.max(contado,alvo);desenhaPerfil()}}).catch(()=>avisoAbates())}else{perfil.kills+=alvo-contado;contado=alvo;salva()}}desenhaPerfil()},500);
 // quem está na sala
 setInterval(()=>{if(guest)send(guest,{t:'nome',nome:meuNome,pf:perfil});else{const todos=[...others.values()].filter(o=>o.conn.pf).map(o=>({nome:o.apelido,pf:o.conn.pf}));sala=todos;for(const o of others.values())send(o.conn,{t:'sala',lista:[{nome:meuNome,pf:perfil},...todos.filter(q=>q.pf.id!==o.conn.pf?.id)]})}},1500);
 // se a partida começar, fecha o perfil
@@ -312,14 +312,17 @@ setInterval(()=>{if(run)$('pf').hidden=$('cf').hidden=true},300);
 // ---- conta Google (Firebase): guarda o perfil na nuvem ----
 if(window.firebase){
 firebase.initializeApp({apiKey:"AIzaSyBiuV-RzTD0Oiwvm0I3ZxFHCuNvsUcKWBY",authDomain:"noite-sombria-63714.firebaseapp.com",projectId:"noite-sombria-63714",storageBucket:"noite-sombria-63714.firebasestorage.app",messagingSenderId:"456245068465",appId:"1:456245068465:web:143253a630d9c83088d890"});
-const auth=firebase.auth(),db=firebase.firestore();let doc=null,espera=0,logado=false;
+const auth=firebase.auth(),db=firebase.firestore();let doc=null,espera=0,logado=false,filaAbates=Promise.resolve();
+const avisoAbates=()=>aviso('Não foi possível sincronizar os abates. Confira as regras do Firestore e tente novamente.');
+novaSessaoAbates=()=>{idSessaoAbates=(crypto?.randomUUID?.()||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2)));};
 const aviso=t=>$('cs').textContent=t;
 // só grava depois de ter lido a nuvem, para não apagar o que já estava salvo
-nuvem=()=>{if(!doc)return;clearTimeout(espera);const d=doc;espera=setTimeout(()=>d.set({...perfil,nome:meuNome}).catch(()=>aviso('Não deu para salvar na nuvem.')),1500)};
+nuvem=()=>{if(!doc)return;clearTimeout(espera);const d=doc;espera=setTimeout(()=>{const {kills,marcosAbates,...dados}=perfil;d.set({...dados,nome:meuNome},{merge:true}).catch(()=>aviso('Não deu para salvar na nuvem.'))},1500)};
+persistirAbates=total=>{if(!doc||!logado||!idSessaoAbates)return Promise.resolve(false);const perfilRef=doc,sid=idSessaoAbates,sessaoRef=perfilRef.collection('sessoesAbates').doc(sid);const job=filaAbates.then(()=>db.runTransaction(async tx=>{const [ps,ss]=await Promise.all([tx.get(perfilRef),tx.get(sessaoRef)]);if(!ps.exists)throw new Error('perfil-ausente');const anterior=ss.exists?num(ss.data().total):0,alvo=Math.max(anterior,num(total)),delta=alvo-anterior,atual=num(ps.data().kills);if(delta<=0)return{kills:atual,delta:0};const novo=atual+delta;tx.set(sessaoRef,{total:alvo,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});tx.update(perfilRef,{kills:novo,marcosAbates:Math.floor(novo/100)});return{kills:novo,delta}})).then(r=>{perfil.kills=Math.max(num(perfil.kills),r.kills);if(r.delta)desenhaPerfil();return true});filaAbates=job.catch(()=>{});return job};
 $('gl').hidden=false;
 $('gl').onclick=()=>{if(logado){auth.signOut();return}auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>aviso('Não deu para entrar. Abra no Chrome e tente de novo. ('+e.code+')'))};
 auth.onAuthStateChanged(async u=>{
-if(!u){doc=null;clearTimeout(espera);$('gl').textContent='Entrar com Google';
+if(!u){doc=null;persistirAbates=null;idSessaoAbates='';clearTimeout(espera);$('gl').textContent='Entrar com Google';
 if(logado){logado=false;perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};meuNome='';try{localStorage.removeItem('nzDono');localStorage.removeItem('nzNome')}catch(e){}mostraNome();salva();aviso('Você saiu. Seu perfil continua salvo na conta.')}
 else aviso('Entre para não perder seu perfil.');return}
 logado=true;$('gl').textContent='Sair da conta';aviso('Carregando seu perfil…');
@@ -330,7 +333,7 @@ const meu=!dono||dono===u.uid; // o progresso deste aparelho só junta com a pr�
 if(n){const c=limpaPf(n),maior=k=>meu?Math.max(c[k],perfil[k]):c[k];perfil={id:meu&&perfil.id===1?1:c.id||perfil.id,kills:maior('kills'),likes:maior('likes'),partidas:maior('partidas'),skin:c.skin,arma:c.arma,bonus:meu?Math.max(c.bonus,perfil.bonus|0)+(perfil.dia>c.dia&&c.dia&&(perfil.bonus|0)<=c.bonus?10:0):c.bonus,pago:meu?Math.max(c.pago,perfil.pago|0):c.pago,dia:meu?Math.max(c.dia,perfil.dia|0):c.dia,donas:meu?c.donas|perfil.donas:c.donas};meuNome=limpa(n.nome)||meuNome}
 else if(!meu){perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};meuNome=''}
 try{localStorage.setItem('nzDono',u.uid);localStorage.setItem('nzNome',meuNome)}catch(e){}
-doc=ref;mostraNome();salva();bonusDiario();aviso('Conta conectada. Seu perfil está salvo.')}
+if(!n)await ref.set({...perfil,nome:meuNome,marcosAbates:Math.floor(num(perfil.kills)/100)});doc=ref;novaSessaoAbates();contado=0;mostraNome();salva();bonusDiario();aviso('Conta conectada. Seu perfil está salvo.')}
 catch(e){aviso('Não deu para carregar da nuvem. Recarregue o jogo.')}})}
 // ---- cofre ----
 let aba='skin';
