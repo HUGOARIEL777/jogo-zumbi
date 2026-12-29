@@ -20,9 +20,7 @@ function setup() {
     resolveShot: (world, uid, shot) => {
       world.shots += 1;
       // Resolver do servidor decide se houve morte; packet do cliente não informa kills.
-      return shot && shot.serverResolvedKill
-        ? { zombieId: shot.serverResolvedKill }
-        : null;
+      return world.nextKill ? { zombieId: world.nextKill } : null;
     },
     onVerifiedKill: async (event) => verified.push(event)
   });
@@ -62,11 +60,11 @@ test('abates vêm somente do resolver do servidor e o mesmo zombie não pontua d
   const match = engine.create(host);
   engine.start(match.matchId, host);
   engine.submitInput(match.matchId, host, {
-    sequence: 1, type: 'fire', value: { serverResolvedKill: 'zombie-1' }
+    sequence: 1, type: 'fire', value: { aimX: 0, aimY: 0 }
   });
   await engine.step(match.matchId);
   engine.submitInput(match.matchId, host, {
-    sequence: 2, type: 'fire', value: { serverResolvedKill: 'zombie-1' }
+    sequence: 2, type: 'fire', value: { aimX: 0, aimY: 0 }
   });
   await engine.step(match.matchId);
   assert.equal(verified.length, 1);
