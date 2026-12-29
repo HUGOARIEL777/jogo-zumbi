@@ -114,35 +114,26 @@ function makeDb() {
 
 test('grava evento e incremento mensal na mesma transação; reenvio não incrementa', async () => {
   const db = makeDb();
-  const fieldValue = { increment: (by) => ({ __increment: true, by }) };
-  const originalLoad = require('firebase-admin/firestore');
-  // O handler usa FieldValue.increment; substituímos apenas a dependência do teste
-  // mantendo o formato do sentinel esperado pelo fake Firestore.
-  const firestoreModule = require.cache[require.resolve('firebase-admin/firestore')];
-  const previousExports = firestoreModule && firestoreModule.exports;
-  if (firestoreModule) firestoreModule.exports = { ...previousExports, FieldValue: fieldValue };
+  const handler = createKillEventHandler({
+    db, secret, clock: () => now,
+    increment: (by) => ({ __increment: true, by })
+  });
+  const req = {
+    method: 'POST', body: event,
+    get(name) { return name === 'x-game-signature' ? signKillEvent(event, secret) : undefined; }
+  };
+  const first = makeResponse();
+  const second = makeResponse();
+  await handler(req, first);
+  await handler(req, second);
 
-  try {
-    const handler = createKillEventHandler({ db, secret, clock: () => now });
-    const req = {
-      method: 'POST', body: event,
-      get(name) { return name === 'x-game-signature' ? signKillEvent(event, secret) : undefined; }
-    };
-    const first = makeResponse();
-    const second = makeResponse();
-    await handler(req, first);
-    await handler(req, second);
-
-    assert.equal(first.code, 201);
-    assert.equal(first.body.duplicate, false);
-    assert.equal(second.code, 200);
-    assert.equal(second.body.duplicate, true);
-    assert.equal(db.docs.get(`eventos-abates-verificados/${event.eventId}`).uid, event.uid);
-    assert.equal(db.docs.get('estatisticas-mensais/2026-12/jogadores/firebaseUid_123456').kills, 1);
-    assert.equal(db.increments.length, 1);
-  } finally {
-    if (firestoreModule) firestoreModule.exports = previousExports;
-  }
+  assert.equal(first.code, 201);
+  assert.equal(first.body.duplicate, false);
+  assert.equal(second.code, 200);
+  assert.equal(second.body.duplicate, true);
+  assert.equal(db.docs.get(`eventos-abates-verificados/${event.eventId}`).uid, event.uid);
+  assert.equal(db.docs.get('estatisticas-mensais/2026-12/jogadores/firebaseUid_123456').kills, 1);
+  assert.equal(db.increments.length, 1);
 });
 
 test('endpoint rejeita métodos diferentes de POST sem consultar o Firestore', async () => {
