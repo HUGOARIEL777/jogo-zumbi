@@ -42,6 +42,8 @@ O jogo atual ainda simula zumbis e contabiliza abates no navegador/host PeerJS. 
 
 O validador `src/protocol.js` continua sendo apenas uma camada inicial: não autentica Firebase ID tokens, não mantém estado de partida e não simula o jogo.
 
+O endpoint de ingestão também exige que `partidas-autoritativas/{matchId}` esteja com `status: running`, contenha o UID em `playerUids` e tenha `startedAt` válido anterior ou igual ao timestamp do evento. IDs de eventos são armazenados pelo SHA-256 da tupla `(matchId, eventId)`, evitando colisões por concatenação de strings. Isso endurece a ingestão, mas não substitui a necessidade do servidor de jogo: somente o serviço confiável pode manter a chave HMAC e produzir eventos após simular as mortes.
+
 ## Regras Firestore
 
 `../firestore.rules` bloqueia escrita de ranking, sessões de abates, estatísticas autoritativas e inventário pelo cliente. Os testes incluem uma tentativa de forjar `estatisticas-mensais`.
