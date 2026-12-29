@@ -46,3 +46,11 @@ test('coleções públicas e de teste não permitem escrita de ranking pelo clie
   const db = env.authenticatedContext('jogador1').firestore();
   await assertFails(setDoc(doc(db, 'ranking-mensal-2026-12-teste', 'jogador1'), { kills: 1 }));
 });
+
+test('estatísticas mensais verificadas não podem ser gravadas pelo cliente', async () => {
+  const db = env.authenticatedContext('jogador1').firestore();
+  await assertFails(setDoc(
+    doc(db, 'estatisticas-mensais/2026-12/jogadores/jogador1'),
+    { kills: 999999 }
+  ));
+});
