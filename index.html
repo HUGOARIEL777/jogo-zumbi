@@ -358,6 +358,9 @@ let carregaRanking=()=>{$('rs').textContent='O ranking precisa de internet.'};
 // ---- conta Google (Firebase): guarda o perfil na nuvem ----
 if(window.firebase){
 const SUF=TESTE?'-teste':'';let parar=null;
+// Ranking separado por mês civil de Brasília; os meses anteriores ficam arquivados.
+const chaveMes=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit'}).formatToParts(new Date());const v=Object.fromEntries(p.map(x=>[x.type,x.value]));return `${v.year}-${v.month}`};
+const colecaoRanking=()=>db.collection(`ranking-mensal-${chaveMes()}${SUF}`);
 // cada ID fica preso à primeira conta que o usar (as regras do Firebase não deixam trocar)
 const reserva=async(uid,id)=>{for(let t=0;t<4;t++,id=100000000+rnd(900000000)){try{const r=db.collection('ids'+SUF).doc(String(id)),s=await r.get();if(s.exists){if(s.data().uid===uid)return id;continue}await r.set({uid,criado:firebase.firestore.FieldValue.serverTimestamp()});return id}catch(e){}}throw new Error('sem ID')};
 firebase.initializeApp({apiKey:"AIzaSyBiuV-RzTD0Oiwvm0I3ZxFHCuNvsUcKWBY",authDomain:"noite-sombria-63714.firebaseapp.com",projectId:"noite-sombria-63714",storageBucket:"noite-sombria-63714.firebasestorage.app",messagingSenderId:"456245068465",appId:"1:456245068465:web:143253a630d9c83088d890"});
@@ -406,10 +409,10 @@ $('adicionarAmigo').onclick=async()=>{
 const ouvir=()=>{parar?.();parar=db.collection('presentes'+SUF).doc(String(perfil.id)).onSnapshot(p=>{const total=num(p.data()?.total),novo=total-(perfil.presente|0);if(novo<=0)return;perfil.presente=total;salva();const msg=`🎁 Você ganhou ${novo} moedas do dono do jogo!`;aviso(msg);if(!run&&!peer)$('d').textContent=msg;if(!$('cf').hidden)desenhaCofre()},()=>{})};
 // só grava depois de ter lido a nuvem, para não apagar o que já estava salvo
 nuvem=()=>{if(!doc)return;clearTimeout(espera);const d=doc;espera=setTimeout(()=>{const {kills,marcosAbates,...dados}=perfil;d.set({...dados,nome:meuNome},{merge:true}).catch(()=>aviso('Não deu para salvar na nuvem.'));
-if(perfil.kills>0)db.collection('ranking'+SUF).doc(d.id).set({nome:meuNome,id:perfil.id,kills:perfil.kills}).catch(()=>{})},1500)};
+if(perfil.kills>0)colecaoRanking().doc(d.id).set({nome:meuNome,id:perfil.id,kills:perfil.kills,mes:chaveMes()}).catch(()=>{})},1500)};
 $('gl').hidden=false;
 carregaRanking=async()=>{$('rl').replaceChildren();$('rs').textContent='Carregando…';
-try{const q=await db.collection('ranking'+SUF).orderBy('kills','desc').limit(10).get();
+try{const q=await colecaoRanking().orderBy('kills','desc').limit(10).get();
 $('rl').replaceChildren(...q.docs.map((x,i)=>{const r=x.data(),l=document.createElement('div'),pos=document.createElement('b'),n=document.createElement('span'),k=document.createElement('b');l.className=num(r.id)===perfil.id?'eu':'';pos.textContent=['🥇','🥈','🥉'][i]||`${i+1}º`;n.textContent=limpa(r.nome)||'Jogador';k.textContent=`${num(r.kills)} abates`;l.append(pos,n,k);return l}));
 $('rs').textContent=q.docs.length?(logado?'':'Entre com Google no Perfil para aparecer aqui.'):'Ninguém no ranking ainda. Entre com Google e jogue!'}
 catch(e){$('rs').textContent='Não deu para carregar. Confira as regras no Firebase.'}};
