@@ -1,11 +1,12 @@
 'use strict';
 
-const admin = require('firebase-admin');
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { previousMonthKey, createMonthlyClosePlan } = require('./monthly-close');
 
-admin.initializeApp();
-const db = admin.firestore();
+initializeApp();
+const db = getFirestore();
 const TIME_ZONE = 'America/Fortaleza';
 
 // A fonte estatística é escrita exclusivamente pelo backend (regras Firestore:
@@ -25,7 +26,7 @@ async function closePreviousMonth(now = new Date()) {
       kills: player.kills,
       position: player.position,
       month,
-      finalizedAt: admin.firestore.FieldValue.serverTimestamp()
+      finalizedAt: FieldValue.serverTimestamp()
     });
   }
   await writer.close();
