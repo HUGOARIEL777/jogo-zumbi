@@ -2,8 +2,13 @@
   "name": "noite-sombria-backend-core",
   "version": "0.1.0",
   "private": true,
-  "description": "Lógica pura e testes do backend do Noite Sombria; ainda não é uma Cloud Function implantável.",
+  "description": "Núcleo de ranking e testes das regras Firestore; não implanta funções de produção.",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:rules": "node --test test/firestore.rules.test.js"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0"
   }
 }
