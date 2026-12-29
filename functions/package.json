@@ -4,7 +4,7 @@
   "private": true,
   "description": "Núcleo de ranking e testes das regras Firestore; não implanta funções de produção.",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/monthly-rewards.test.js",
     "test:rules": "node --test test/firestore.rules.test.js"
   },
   "devDependencies": {
