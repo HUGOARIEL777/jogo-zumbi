@@ -87,7 +87,10 @@ function makeDb() {
       const writes = [];
       const tx = {
         async get(documentRef) {
-          return { exists: docs.has(documentRef.key) };
+          return {
+            exists: docs.has(documentRef.key),
+            data() { return docs.get(documentRef.key); }
+          };
         },
         create(documentRef, value) {
           writes.push(() => docs.set(documentRef.key, value));
