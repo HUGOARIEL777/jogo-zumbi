@@ -31,6 +31,8 @@ jobs:
             console.log(file + ': ' + scripts.length + ' script(s) inline com sintaxe válida');
           }
           NODE
+      - name: Testar utilitário de configuração isolada do Firebase
+        run: node --test functions/test/firebase-config.test.js
       - name: Bloquear publicação com Firebase compartilhado
         run: node scripts/check-environment-isolation.js
       - name: Verificar invariantes do ranking
