@@ -3,11 +3,26 @@
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onRequest } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const { createKillEventHandler } = require('./kill-events');
 const { previousMonthKey, createMonthlyClosePlan } = require('./monthly-close');
 
 initializeApp();
 const db = getFirestore();
 const TIME_ZONE = 'America/Fortaleza';
+const gameServerHmacSecret = defineSecret('GAME_SERVER_HMAC_SECRET');
+
+// Endpoint aceita somente eventos HMAC emitidos pelo futuro servidor dedicado.
+// O segredo nunca é exposto ao navegador/PeerJS.
+const recordVerifiedKill = onRequest({
+  region: 'southamerica-east1',
+  secrets: [gameServerHmacSecret],
+  maxInstances: 10
+}, async (req, res) => {
+  const handler = createKillEventHandler({ db, secret: gameServerHmacSecret.value() });
+  await handler(req, res);
+});
 
 // A fonte estatística é escrita exclusivamente pelo backend (regras Firestore:
 // nenhum cliente recebe permissão de escrita em estatisticas-mensais).
@@ -69,4 +84,4 @@ const monthlyRankingClose = onSchedule({
   await closePreviousMonth();
 });
 
-module.exports = { monthlyRankingClose, closePreviousMonth };
+module.exports = { monthlyRankingClose, closePreviousMonth, recordVerifiedKill };
