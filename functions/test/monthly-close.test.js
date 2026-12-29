@@ -2,12 +2,17 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { previousMonthKey, rankPlayers, createMonthlyClosePlan } = require('../src/monthly-close');
+const { previousMonthKey, assertMonthlyStatsAvailable, rankPlayers, createMonthlyClosePlan } = require('../src/monthly-close');
 
 test('calcula mês anterior usando o calendário de Fortaleza', () => {
   assert.equal(previousMonthKey(new Date('2027-01-01T03:05:00.000Z')), '2026-12');
   assert.equal(previousMonthKey(new Date('2027-02-01T03:05:00.000Z')), '2027-01');
   assert.equal(previousMonthKey(new Date('2026-12-01T03:05:00.000Z')), '2026-11');
+});
+
+test('bloqueia fechamento quando não há estatísticas autoritativas', () => {
+  assert.throws(() => assertMonthlyStatsAvailable([]), /nenhuma estatística autoritativa/);
+  assert.throws(() => createMonthlyClosePlan('2026-12', []), /nenhuma estatística autoritativa/);
 });
 
 test('ordena estatísticas verificadas por abates e desempata pelo UID', () => {
@@ -47,5 +52,5 @@ test('rejeita estatísticas inválidas ou UID duplicado', () => {
     { id: 'x', data: () => ({ kills: 1 }) },
     { id: 'x', data: () => ({ kills: 2 }) }
   ]), /duplicado/);
-  assert.throws(() => createMonthlyClosePlan('2026-13', []), /Mês inválido/);
+  assert.throws(() => createMonthlyClosePlan('2026-13', [{ id: 'x', data: () => ({ kills: 1 }) }]), /Mês inválido/);
 });
