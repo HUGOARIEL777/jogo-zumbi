@@ -8,7 +8,7 @@
     "node": "20"
   },
   "scripts": {
-    "test": "node --test test/monthly-rewards.test.js test/monthly-close.test.js test/protocol.test.js test/firebase-config.test.js test/kill-events.test.js test/match-engine.test.js test/zombie-world.test.js test/combat-adapter.test.js test/match-gateway.test.js test/match-websocket.test.js test/match-websocket-server.test.js test/firestore-match-store.test.js test/match-tick-scheduler.test.js test/match-state-codec.test.js test/firestore-match-lease.test.js test/match-lease-scheduler.test.js",
+    "test": "node --test test/monthly-rewards.test.js test/monthly-close.test.js test/protocol.test.js test/firebase-config.test.js test/kill-events.test.js test/match-engine.test.js test/zombie-world.test.js test/combat-adapter.test.js test/match-gateway.test.js test/match-websocket.test.js test/match-websocket-server.test.js test/firestore-match-store.test.js test/match-tick-scheduler.test.js test/match-state-codec.test.js test/firestore-match-lease.test.js test/match-lease-scheduler.test.js test/match-runtime.test.js",
     "test:rules": "node --test test/firestore.rules.test.js"
   },
   "dependencies": {
