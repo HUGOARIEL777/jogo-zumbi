@@ -135,3 +135,17 @@ O adaptador **não cria nem configura o servidor HTTP/WSS**, não valida a orige
 A dependência de runtime `ws` foi adicionada. O host não cria o servidor HTTP, não termina TLS e não substitui proxy reverso. Em produção, executar atrás de HTTPS/WSS (por exemplo, Cloud Run + proxy), configurar limites adicionais por IP/usuário no edge e fornecer `allowedOrigins` com os domínios exatos de teste. O ID token Firebase continua sendo validado pelo gateway em cada mensagem; não enviar tokens em query strings. Ainda não existe estado de partida distribuído: múltiplas instâncias não podem compartilhar salas até adicionar armazenamento/coordenação distribuída. Não há deploy configurado nem realizado.
 
 Os testes de host estão em `test/match-websocket-server.test.js` e fazem parte de `npm test`. O teste automatizado precisa ser executado em CI antes de qualquer implantação.
+
+
+### Armazenamento transacional de estado de partidas (preparação)
+
+`src/firestore-match-store.js` adiciona um repositório de estado baseado no Firestore Admin SDK:
+- criação de sala sem sobrescrever IDs existentes;
+- leitura com validação de versão/schema;
+- mutações transacionais com `expectedVersion` (controle otimista de concorrência);
+- incremento de versão a cada gravação e validação de tamanho/estado;
+- remoção protegida por versão esperada.
+
+Os testes unitários com Firestore falso estão em `test/firestore-match-store.test.js` e foram incluídos em `npm test`.
+
+**Limite atual:** este repositório ainda não foi ligado ao `match-engine` nem ao host WebSocket. O motor mantém as salas em memória; portanto, não alegar recuperação após reinício nem suporte multi-instância. O próximo trabalho é adaptar o coordenador para persistir transições e ticks com controle de versão, tratar conflitos/retries e adicionar testes com Firestore Emulator. O documento Firestore deve ser gravável apenas pelo Admin SDK; não abrir escrita a clientes. Nenhuma implantação foi feita.
