@@ -55,7 +55,7 @@ function createAuthenticatedMatchGateway({ auth, engine } = {}) {
         case 'disconnect': result = engine.disconnect(message.matchId, uid); break;
         case 'reconnect': result = engine.reconnect(message.matchId, uid); break;
       }
-      return { ok: true, result };
+      return { ok: true, uid, result };
     } catch (error) {
       return { ok: false, code: typeof error?.message === 'string' ? error.message : 'request-failed' };
     }
