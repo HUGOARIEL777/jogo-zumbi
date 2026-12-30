@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 
 const MAX_PLAYERS = 4;
 const MAX_INPUT_BYTES = 2048;
+const DEFAULT_DISCONNECT_GRACE_MS = 30000;
 const INPUT_TYPES = new Set(['move', 'aim', 'fire', 'reload', 'interact']);
 
 function validUid(uid) {
@@ -42,12 +43,17 @@ function createMatchEngine({
   applyInput,
   resolveShot,
   advanceWorld = async () => {},
-  onVerifiedKill = async () => {}
+  onVerifiedKill = async () => {},
+  disconnectGraceMs = DEFAULT_DISCONNECT_GRACE_MS
 } = {}) {
   if (typeof createWorld !== 'function' ||
       typeof applyInput !== 'function' ||
       typeof resolveShot !== 'function') {
     throw new TypeError('createWorld, applyInput e resolveShot são obrigatórios');
+  }
+
+  if (!Number.isSafeInteger(disconnectGraceMs) || disconnectGraceMs < 0 || disconnectGraceMs > 300000) {
+    throw new TypeError('disconnect-grace-invalido');
   }
 
   const matches = new Map();
@@ -56,6 +62,7 @@ function createMatchEngine({
     return {
       matchId: match.id, status: match.status,
       playerUids: [...match.players.keys()],
+      connectedUids: [...match.players].filter(([, p]) => p.connected).map(([uid]) => uid),
       startedAt: match.startedAt, endedAt: match.endedAt, tick: match.tick
     };
   }
@@ -72,7 +79,9 @@ function createMatchEngine({
     if (matches.has(id)) throw new Error('match-id-collision');
     const match = {
       id, status: 'waiting', createdAt: now(), startedAt: null, endedAt: null,
-      tick: 0, players: new Map([[hostUid, { lastSequence: -1, input: null }]]),
+      tick: 0, players: new Map([[hostUid, {
+        lastSequence: -1, input: null, connected: true, disconnectedAt: null, forfeited: false
+      }]]),
       world: null, kills: new Map(), stepInFlight: null
     };
     matches.set(id, match);
@@ -84,7 +93,9 @@ function createMatchEngine({
     const match = getMatch(matchId);
     if (match.status !== 'waiting') throw new Error('match-not-accepting-players');
     if (!match.players.has(uid) && match.players.size >= MAX_PLAYERS) throw new Error('match-full');
-    if (!match.players.has(uid)) match.players.set(uid, { lastSequence: -1, input: null });
+    if (!match.players.has(uid)) match.players.set(uid, {
+      lastSequence: -1, input: null, connected: true, disconnectedAt: null, forfeited: false
+    });
     return publicMatch(match);
   }
 
@@ -99,11 +110,47 @@ function createMatchEngine({
     return publicMatch(match);
   }
 
+  function disconnect(matchId, uid) {
+    const match = getMatch(matchId);
+    const player = match.players.get(uid);
+    if (!player) throw new Error('player-not-in-match');
+    if (!player.connected) return { disconnected: true, disconnectedAt: player.disconnectedAt };
+    player.connected = false;
+    player.disconnectedAt = now();
+    player.input = null;
+    return { disconnected: true, disconnectedAt: player.disconnectedAt };
+  }
+
+  function reconnect(matchId, uid) {
+    const match = getMatch(matchId);
+    const player = match.players.get(uid);
+    if (!player) throw new Error('player-not-in-match');
+    if (match.status !== 'running' || player.forfeited) throw new Error('reconnect-expired');
+    if (player.connected) return { reconnected: true, tick: match.tick };
+    if (now() - player.disconnectedAt > disconnectGraceMs) throw new Error('reconnect-expired');
+    player.connected = true;
+    player.disconnectedAt = null;
+    player.lastSequence = -1;
+    player.input = null;
+    return { reconnected: true, tick: match.tick };
+  }
+
+  function expireDisconnected(match) {
+    for (const [uid, player] of match.players) {
+      if (player.connected || player.forfeited || player.disconnectedAt === null ||
+          now() - player.disconnectedAt <= disconnectGraceMs) continue;
+      player.forfeited = true;
+      const entity = match.world?.state?.players?.get(uid);
+      if (entity) { entity.hp = 0; entity.alive = false; }
+    }
+  }
+
   function submitInput(matchId, uid, packet) {
     const match = getMatch(matchId);
     if (match.status !== 'running') throw new Error('match-not-running');
     const player = match.players.get(uid);
     if (!player) throw new Error('player-not-in-match');
+    if (!player.connected || player.forfeited) throw new Error('player-disconnected');
     if (!packet || typeof packet !== 'object' || Array.isArray(packet) ||
         Buffer.byteLength(JSON.stringify(packet), 'utf8') > MAX_INPUT_BYTES ||
         Object.keys(packet).sort().join(',') !== 'sequence,type,value' ||
@@ -117,9 +164,10 @@ function createMatchEngine({
   }
 
   async function runStep(matchId, match) {
+    expireDisconnected(match);
     const inputs = [];
     for (const [uid, player] of match.players) {
-      if (!player.input) continue;
+      if (!player.connected || player.forfeited || !player.input) continue;
       const input = player.input;
       player.input = null;
       const result = await applyInput(match.world, uid, input, { tick: match.tick });
@@ -151,6 +199,18 @@ function createMatchEngine({
     });
   }
 
+  function snapshot(matchId) {
+    const match = getMatch(matchId);
+    return {
+      ...publicMatch(match),
+      players: [...match.players].map(([uid, player]) => ({
+        uid, connected: player.connected, forfeited: player.forfeited
+      })),
+      world: match.world && typeof match.world.snapshot === 'function'
+        ? match.world.snapshot() : null
+    };
+  }
+
   function finish(matchId, requesterUid) {
     const match = getMatch(matchId);
     if (!match.players.has(requesterUid)) throw new Error('player-not-in-match');
@@ -161,7 +221,9 @@ function createMatchEngine({
     return { ...publicMatch(match), verifiedKills: match.kills.size };
   }
 
-  return { create, join, start, submitInput, step, finish, get: (id) => publicMatch(getMatch(id)) };
+  return { create, join, start, submitInput, disconnect, reconnect, snapshot, step, finish,
+    get: (id) => publicMatch(getMatch(id)) };
+
 }
 
-module.exports = { MAX_PLAYERS, MAX_INPUT_BYTES, validInputValue, createMatchEngine };
+module.exports = { MAX_PLAYERS, MAX_INPUT_BYTES, DEFAULT_DISCONNECT_GRACE_MS, validInputValue, createMatchEngine };
