@@ -29,12 +29,22 @@ function createMatchRuntime({
   const store = createFirestoreMatchStore({ firestore });
   const lease = createFirestoreMatchLease({ firestore, leaseMs });
   const versions = new Map();
+  const roomQueues = new Map();
   let started = false;
   let closed = false;
 
   function replaceState(target, source) {
     for (const key of Object.keys(target)) delete target[key];
     Object.assign(target, source);
+  }
+
+  function withRoomLock(matchId, operation) {
+    const previous = roomQueues.get(matchId) || Promise.resolve();
+    const current = previous.catch(() => {}).then(operation);
+    roomQueues.set(matchId, current);
+    return current.finally(() => {
+      if (roomQueues.get(matchId) === current) roomQueues.delete(matchId);
+    });
   }
 
   async function persistUnfenced(matchId) {
@@ -57,9 +67,19 @@ function createMatchRuntime({
   }
 
   async function mutateAndPersist(method, args, matchId) {
-    const result = engine[method](...args);
-    await persistUnfenced(matchId);
-    return result;
+    return withRoomLock(matchId, async () => {
+      const before = await store.read(matchId);
+      if (before.version !== versions.get(matchId)) throw new Error('match-version-conflict');
+      try {
+        const result = await engine[method](...args);
+        await persistUnfenced(matchId);
+        return result;
+      } catch (error) {
+        engine.restoreState(before.state);
+        versions.set(matchId, before.version);
+        throw error;
+      }
+    });
   }
 
   const gatewayEngine = {
@@ -89,18 +109,26 @@ function createMatchRuntime({
     ownerId,
     intervalMs,
     onTickError: (error, matchId) => onError(error, { phase: 'tick', matchId }),
-    onTick: async (matchId, claim) => {
-      const expectedVersion = versions.get(matchId);
-      if (!Number.isSafeInteger(expectedVersion)) throw new Error('match-version-unavailable');
-      const result = await store.mutateFenced(
-        matchId, expectedVersion, ownerId, claim.fencingToken,
-        state => {
-          replaceState(state, engine.exportState(matchId));
-          return { status: engine.get(matchId).status };
-        }
-      );
-      versions.set(matchId, result.version);
-    }
+    runTick: async (matchId, claim, step) => withRoomLock(matchId, async () => {
+      const before = await store.read(matchId);
+      if (before.version !== versions.get(matchId)) throw new Error('match-version-conflict');
+      try {
+        const tickResult = await step();
+        const saved = await store.mutateFenced(
+          matchId, before.version, ownerId, claim.fencingToken,
+          state => {
+            replaceState(state, engine.exportState(matchId));
+            return { status: engine.get(matchId).status };
+          }
+        );
+        versions.set(matchId, saved.version);
+        return tickResult;
+      } catch (error) {
+        engine.restoreState(before.state);
+        versions.set(matchId, before.version);
+        throw error;
+      }
+    })
   });
 
   async function restoreMatch(matchId) {
