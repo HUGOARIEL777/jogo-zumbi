@@ -142,6 +142,18 @@ function createFirestoreMatchStore({ firestore, now = () => new Date() } = {}) {
     });
   }
 
+  async function listRecoverable() {
+    const snapshot = await rooms.where('status', 'in', ['waiting', 'running']).get();
+    return snapshot.docs.map(doc => {
+      const data = doc.data();
+      if (data.schemaVersion !== 1 || !Number.isSafeInteger(data.version) ||
+          data.version < 1 || !data.state || typeof data.state !== 'object') {
+        throw new Error('match-record-corrupt');
+      }
+      return { matchId: doc.id, ...JSON.parse(JSON.stringify(data)) };
+    });
+  }
+
   async function remove(matchId, expectedVersion) {
     const ref = refFor(matchId);
     return firestore.runTransaction(async tx => {
@@ -153,7 +165,7 @@ function createFirestoreMatchStore({ firestore, now = () => new Date() } = {}) {
     });
   }
 
-  return { create, read, mutate, mutateFenced, remove };
+  return { create, read, mutate, mutateFenced, listRecoverable, remove };
 }
 
 module.exports = { MAX_STATE_BYTES, createFirestoreMatchStore };
