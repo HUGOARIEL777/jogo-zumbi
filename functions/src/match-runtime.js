@@ -131,6 +131,19 @@ function createMatchRuntime({
     })
   });
 
+  async function restoreAllMatches() {
+    if (started) throw new Error('restore-must-run-before-start');
+    const records = await store.listRecoverable();
+    const restored = [];
+    for (const record of records) {
+      if (versions.has(record.matchId)) continue;
+      engine.restoreState(record.state);
+      versions.set(record.matchId, record.version);
+      restored.push(engine.get(record.matchId));
+    }
+    return restored;
+  }
+
   async function restoreMatch(matchId) {
     if (started) throw new Error('restore-must-run-before-start');
     if (versions.has(matchId)) throw new Error('match-already-loaded');
@@ -156,7 +169,7 @@ function createMatchRuntime({
     return true;
   }
 
-  return { gateway, transport, scheduler, store, lease, restoreMatch, start, stop };
+  return { gateway, transport, scheduler, store, lease, restoreMatch, restoreAllMatches, start, stop };
 }
 
 module.exports = { createMatchRuntime };
