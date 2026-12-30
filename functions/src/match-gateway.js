@@ -47,13 +47,13 @@ function createAuthenticatedMatchGateway({ auth, engine } = {}) {
     try {
       let result;
       switch (message.command) {
-        case 'create': result = engine.create(uid); break;
-        case 'join': result = engine.join(message.matchId, uid); break;
-        case 'start': result = engine.start(message.matchId, uid); break;
-        case 'input': result = engine.submitInput(message.matchId, uid, message.packet); break;
-        case 'snapshot': result = engine.snapshot(message.matchId); break;
-        case 'disconnect': result = engine.disconnect(message.matchId, uid); break;
-        case 'reconnect': result = engine.reconnect(message.matchId, uid); break;
+        case 'create': result = await engine.create(uid); break;
+        case 'join': result = await engine.join(message.matchId, uid); break;
+        case 'start': result = await engine.start(message.matchId, uid); break;
+        case 'input': result = await engine.submitInput(message.matchId, uid, message.packet); break;
+        case 'snapshot': result = await engine.snapshot(message.matchId); break;
+        case 'disconnect': result = await engine.disconnect(message.matchId, uid); break;
+        case 'reconnect': result = await engine.reconnect(message.matchId, uid); break;
       }
       return { ok: true, uid, result };
     } catch (error) {
