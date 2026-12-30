@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createMatchEngine } = require('../src/match-engine');
 
-function setup() {
+function setup(overrides = {}) {
   let time = 1000;
   const worlds = [];
   const verified = [];
@@ -16,21 +16,23 @@ function setup() {
       worlds.push(world);
       return world;
     },
-    applyInput: (world, uid, input) => ({ uid, input }),
-    resolveShot: (world, uid, shot) => {
+    applyInput: async (world, uid, input) => ({ uid, input }),
+    resolveShot: (world) => {
       world.shots += 1;
-      // Resolver do servidor decide se houve morte; packet do cliente não informa kills.
       return world.nextKill ? { zombieId: world.nextKill } : null;
     },
-    onVerifiedKill: async (event) => verified.push(event)
+    onVerifiedKill: async (event) => verified.push(event),
+    ...overrides
   });
   return { engine, worlds, verified, advance: () => { time += 50; } };
 }
 
 const host = 'host_uid_12345678';
 const guest = 'guest_uid_12345678';
+const move = (sequence, x = 1, y = 0) => ({ sequence, type: 'move', value: { x, y } });
+const fire = (sequence) => ({ sequence, type: 'fire', value: { aimX: 0, aimY: 0 } });
 
-test('cria sala, admite até quatro jogadores e só host inicia', () => {
+test('cria sala, admite jogadores e só host inicia', () => {
   const { engine, worlds } = setup();
   const created = engine.create(host);
   assert.equal(created.status, 'waiting');
@@ -42,35 +44,73 @@ test('cria sala, admite até quatro jogadores e só host inicia', () => {
   assert.equal(worlds[0].meta.startedAt, started.startedAt);
 });
 
-test('não aceita input de não participante, sequência repetida nem campo de kills', () => {
+test('rejeita input de não participante, sequência repetida e campos extras', () => {
   const { engine } = setup();
   const match = engine.create(host);
   engine.start(match.matchId, host);
-  assert.throws(() => engine.submitInput(match.matchId, guest,
-    { sequence: 1, type: 'move', value: { x: 1 } }), /player-not-in-match/);
-  assert.throws(() => engine.submitInput(match.matchId, host,
-    { sequence: 1, type: 'move', value: { x: 1 }, kills: 900 }), /invalid-input/);
-  engine.submitInput(match.matchId, host, { sequence: 1, type: 'move', value: { x: 1 } });
-  assert.throws(() => engine.submitInput(match.matchId, host,
-    { sequence: 1, type: 'move', value: { x: 0 } }), /invalid-input/);
+  assert.throws(() => engine.submitInput(match.matchId, guest, move(1)), /player-not-in-match/);
+  assert.throws(() => engine.submitInput(match.matchId, host, { ...move(1), kills: 900 }), /invalid-input/);
+  engine.submitInput(match.matchId, host, move(1));
+  assert.throws(() => engine.submitInput(match.matchId, host, move(1, 0)), /invalid-input/);
+});
+
+test('valida limites de controles e rejeita valores não finitos ou formas inesperadas', () => {
+  const { engine } = setup();
+  const match = engine.create(host);
+  engine.start(match.matchId, host);
+  assert.throws(() => engine.submitInput(match.matchId, host, move(1, 99, 0)), /invalid-input/);
+  assert.throws(() => engine.submitInput(match.matchId, host, move(2, NaN, 0)), /invalid-input/);
+  assert.throws(() => engine.submitInput(match.matchId, host, {
+    sequence: 3, type: 'fire', value: { aimX: 0, aimY: 0, damage: 999 }
+  }), /invalid-input/);
 });
 
 test('abates vêm somente do resolver do servidor e o mesmo zombie não pontua duas vezes', async () => {
   const { engine, verified, worlds } = setup();
   const match = engine.create(host);
   engine.start(match.matchId, host);
-  worlds[0].nextKill = 'zombie-1'; // resultado calculado pelo mundo autoritativo
-  engine.submitInput(match.matchId, host, {
-    sequence: 1, type: 'fire', value: { aimX: 0, aimY: 0 }
-  });
+  worlds[0].nextKill = 'zombie-1';
+  engine.submitInput(match.matchId, host, fire(1));
   await engine.step(match.matchId);
-  engine.submitInput(match.matchId, host, {
-    sequence: 2, type: 'fire', value: { aimX: 0, aimY: 0 }
-  });
+  engine.submitInput(match.matchId, host, fire(2));
   await engine.step(match.matchId);
   assert.equal(verified.length, 1);
   assert.equal(verified[0].uid, host);
   assert.equal(engine.finish(match.matchId, host).verifiedKills, 1);
+});
+
+test('serializa chamadas simultâneas de tick e processa o input apenas uma vez', async () => {
+  let release;
+  let calls = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { engine } = setup({
+    applyInput: async () => { calls += 1; await gate; return {}; }
+  });
+  const match = engine.create(host);
+  engine.start(match.matchId, host);
+  engine.submitInput(match.matchId, host, move(1));
+  const first = engine.step(match.matchId);
+  const second = engine.step(match.matchId);
+  assert.equal(calls, 1);
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  assert.deepEqual(a, b);
+  assert.equal(calls, 1);
+  assert.equal(engine.get(match.matchId).tick, 1);
+});
+
+test('não permite finalizar enquanto um tick está em andamento', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { engine } = setup({ applyInput: async () => { await gate; return {}; } });
+  const match = engine.create(host);
+  engine.start(match.matchId, host);
+  engine.submitInput(match.matchId, host, move(1));
+  const pending = engine.step(match.matchId);
+  assert.throws(() => engine.finish(match.matchId, host), /tick-in-progress/);
+  release();
+  await pending;
+  assert.equal(engine.finish(match.matchId, host).status, 'completed');
 });
 
 test('partida encerrada não aceita novos inputs nem ticks', async () => {
@@ -78,7 +118,6 @@ test('partida encerrada não aceita novos inputs nem ticks', async () => {
   const match = engine.create(host);
   engine.start(match.matchId, host);
   engine.finish(match.matchId, host);
-  assert.throws(() => engine.submitInput(match.matchId, host,
-    { sequence: 1, type: 'move', value: {} }), /match-not-running/);
+  assert.throws(() => engine.submitInput(match.matchId, host, move(1)), /match-not-running/);
   await assert.rejects(engine.step(match.matchId), /match-not-running/);
 });
