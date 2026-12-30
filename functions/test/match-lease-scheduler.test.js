@@ -77,3 +77,20 @@ test('validates required lease identity and dependencies', () => {
   assert.throws(() => createLeasedMatchTickScheduler({}), /engine/);
   assert.throws(() => harness({ ownerId: 'short' }), /owner-id-invalid/);
 });
+
+test('persists the completed tick while the fencing lease is still held', async () => {
+  const { scheduler, calls } = harness({
+    onTick: async (id, claim, result) => {
+      calls.push(['persist', id, claim.fencingToken, result ?? null]);
+    }
+  });
+  scheduler.start();
+  await scheduler.tick();
+  await scheduler.stop();
+  assert.deepEqual(calls, [
+    ['acquire', roomId, ownerId],
+    ['step', roomId],
+    ['persist', roomId, 7, null],
+    ['release', roomId, ownerId, 7]
+  ]);
+});
