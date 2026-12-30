@@ -221,8 +221,12 @@ function createMatchEngine({
     return { ...publicMatch(match), verifiedKills: match.kills.size };
   }
 
+  function listRunning() {
+    return [...matches.values()].filter(match => match.status === 'running').map(publicMatch);
+  }
+
   return { create, join, start, submitInput, disconnect, reconnect, snapshot, step, finish,
-    get: (id) => publicMatch(getMatch(id)) };
+    listRunning, get: (id) => publicMatch(getMatch(id)) };
 
 }
 
