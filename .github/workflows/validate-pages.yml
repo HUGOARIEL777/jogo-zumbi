@@ -1,0 +1,45 @@
+name: Validar páginas do jogo
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [integracao-publico-review]
+
+jobs:
+  validar-html-e-javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar JavaScript embutido nas páginas pública e de teste
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          for (const file of ['index.html', 'teste/index.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+            if (!scripts.length) throw new Error(file + ': nenhum script inline encontrado');
+            for (let i = 0; i < scripts.length; i++) {
+              new vm.Script(scripts[i][1], { filename: file + ':inline-script-' + (i + 1) });
+            }
+            console.log(file + ': ' + scripts.length + ' script(s) inline com sintaxe válida');
+          }
+          NODE
+      - name: Testar utilitário de configuração isolada do Firebase
+        run: node --test functions/test/firebase-config.test.js
+      - name: Bloquear publicação com Firebase compartilhado
+        run: node scripts/check-environment-isolation.js
+      - name: Verificar invariantes do ranking
+        run: node scripts/validate-game-invariants.js
+      - name: Instalar dependências de teste das regras
+        run: npm install --prefix functions
+      - name: Executar testes unitários e regras no Firestore Emulator
+        run: |
+          npm test --prefix functions
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-noite-sombria-rules "npm run test:rules --prefix functions"

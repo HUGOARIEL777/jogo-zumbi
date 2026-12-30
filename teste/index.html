@@ -360,7 +360,10 @@ if(window.firebase){
 const SUF=TESTE?'-teste':'';let parar=null;
 // cada ID fica preso à primeira conta que o usar (as regras do Firebase não deixam trocar)
 const reserva=async(uid,id)=>{for(let t=0;t<4;t++,id=100000000+rnd(900000000)){try{const r=db.collection('ids'+SUF).doc(String(id)),s=await r.get();if(s.exists){if(s.data().uid===uid)return id;continue}await r.set({uid,criado:firebase.firestore.FieldValue.serverTimestamp()});return id}catch(e){}}throw new Error('sem ID')};
-firebase.initializeApp({apiKey:"AIzaSyBiuV-RzTD0Oiwvm0I3ZxFHCuNvsUcKWBY",authDomain:"noite-sombria-63714.firebaseapp.com",projectId:"noite-sombria-63714",storageBucket:"noite-sombria-63714.firebasestorage.app",messagingSenderId:"456245068465",appId:"1:456245068465:web:143253a630d9c83088d890"});
+if(!location.pathname.includes("/teste/"))throw new Error("Firebase de teste bloqueado fora de /teste/");
+const FIREBASE_TESTE={apiKey:"AIzaSyDibl891f5SMRuzzQ_6W_1kbrXQYYc2rwQ",authDomain:"noite-sombria-teste-2026.firebaseapp.com",projectId:"noite-sombria-teste-2026",storageBucket:"noite-sombria-teste-2026.firebasestorage.app",messagingSenderId:"949198998078",appId:"1:949198998078:web:6a4b7a24e8462d3cea9f6f"};
+if(FIREBASE_TESTE.projectId==="noite-sombria-63714")throw new Error("Firebase de teste não pode usar o projeto público.");
+firebase.initializeApp(FIREBASE_TESTE);
 const auth=firebase.auth(),db=firebase.firestore();let doc=null,espera=0,logado=false;
 const aviso=t=>$('cs').textContent=t;
 const avisoAmigos=t=>$('amigosStatus').textContent=t;
