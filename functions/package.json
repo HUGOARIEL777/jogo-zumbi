@@ -8,12 +8,13 @@
     "node": "20"
   },
   "scripts": {
-    "test": "node --test test/monthly-rewards.test.js test/monthly-close.test.js test/protocol.test.js test/firebase-config.test.js test/kill-events.test.js test/match-engine.test.js test/zombie-world.test.js test/combat-adapter.test.js test/match-gateway.test.js test/match-websocket.test.js",
+    "test": "node --test test/monthly-rewards.test.js test/monthly-close.test.js test/protocol.test.js test/firebase-config.test.js test/kill-events.test.js test/match-engine.test.js test/zombie-world.test.js test/combat-adapter.test.js test/match-gateway.test.js test/match-websocket.test.js test/match-websocket-server.test.js",
     "test:rules": "node --test test/firestore.rules.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2",
-    "firebase-functions": "^6.3.2"
+    "firebase-functions": "^6.3.2",
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
