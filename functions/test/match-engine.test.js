@@ -121,3 +121,50 @@ test('partida encerrada não aceita novos inputs nem ticks', async () => {
   assert.throws(() => engine.submitInput(match.matchId, host, move(1)), /match-not-running/);
   await assert.rejects(engine.step(match.matchId), /match-not-running/);
 });
+
+
+test('snapshot entrega estado serializável sem referências mutáveis do motor', () => {
+  const { engine } = setup({
+    createWorld: () => ({ snapshot: () => ({ players: [{ uid: host, x: 1 }] }) })
+  });
+  const match = engine.create(host);
+  engine.start(match.matchId, host);
+  const snap = engine.snapshot(match.matchId);
+  assert.equal(snap.status, 'running');
+  assert.deepEqual(snap.world.players, [{ uid: host, x: 1 }]);
+  snap.world.players[0].x = 999;
+  assert.equal(engine.snapshot(match.matchId).world.players[0].x, 1);
+});
+
+test('desconexão pausa inputs e permite reconectar dentro da janela', () => {
+  const { engine, advance } = setup();
+  const match = engine.create(host);
+  engine.start(match.matchId, host);
+  engine.disconnect(match.matchId, host);
+  assert.throws(() => engine.submitInput(match.matchId, host, move(1)), /player-disconnected/);
+  assert.deepEqual(engine.reconnect(match.matchId, host), { reconnected: true, tick: 0 });
+  assert.equal(engine.snapshot(match.matchId).players[0].connected, true);
+});
+
+test('desconexão expirada marca jogador como desistente e remove vida no mundo', async () => {
+  let time = 1000;
+  const { engine } = setup({
+    now: () => time,
+    disconnectGraceMs: 100,
+    createWorld: () => ({
+      state: { players: new Map([[host, { uid: host, hp: 100, alive: true }]]) },
+      snapshot() { return { players: [...this.state.players.values()].map(p => ({ ...p })) }; }
+    }),
+    applyInput: async () => ({}),
+    resolveShot: () => null
+  });
+  const match = engine.create(host);
+  engine.start(match.matchId, host);
+  engine.disconnect(match.matchId, host);
+  time += 101;
+  await engine.step(match.matchId);
+  const snap = engine.snapshot(match.matchId);
+  assert.equal(snap.players[0].forfeited, true);
+  assert.equal(snap.world.players[0].alive, false);
+  assert.throws(() => engine.reconnect(match.matchId, host), /reconnect-expired/);
+});
