@@ -41,6 +41,7 @@ function createMatchEngine({
   createWorld,
   applyInput,
   resolveShot,
+  advanceWorld = async () => {},
   onVerifiedKill = async () => {}
 } = {}) {
   if (typeof createWorld !== 'function' ||
@@ -132,6 +133,7 @@ function createMatchEngine({
       }
       inputs.push({ uid, type: input.type });
     }
+    await advanceWorld(match.world, { tick: match.tick });
     match.tick += 1;
     return { tick: match.tick, processed: inputs.length };
   }
