@@ -88,3 +88,8 @@ O módulo é coberto por `test/match-engine.test.js`, incluído em `npm test`. A
 - aplica dano ao zumbi e só retorna um abate quando o HP chega a zero; o coordenador então deduplica o ID e chama o gravador de abates verificados.
 
 O mapa, os pontos de spawn e os parâmetros da arma são configurações confiáveis do processo servidor, nunca dados aceitos do navegador. Este adaptador ainda não implementa a IA/ataque dos zumbis, sincronização em tempo real, persistência distribuída do estado da partida nem o serviço persistente que hospedará o motor. Não conectá-lo ao cliente como fonte competitiva antes dessas partes e de testes de integração com Firebase Emulator/Cloud Run.
+
+
+### Simulação de zumbis no servidor
+
+O adaptador de combate expõe `advanceWorld`, executado uma vez por tick pelo `match-engine`. Os zumbis usam o campo de distâncias da grade para perseguir jogadores vivos, respeitando paredes; ataques aplicam dano no servidor com alcance e intervalo configuráveis. A vida chega a zero e marca o jogador como derrotado. Isso ainda é um núcleo de simulação: não configura hospedagem contínua, transporte em tempo real nem snapshots/reconexão para clientes.
