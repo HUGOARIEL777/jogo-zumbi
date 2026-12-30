@@ -76,3 +76,15 @@ O módulo `src/match-engine.js` introduz uma camada de coordenação mantida no 
 **Limitação importante:** este é o núcleo de coordenação e seu contrato de integração, não o servidor de jogo completo. As funções `createWorld`, `applyInput` e `resolveShot` ainda precisam receber a implementação real de mapa, colisão, movimento, munição, cadência, linha de visão e IA dos zumbis. O código atual do navegador/PeerJS ainda é o fluxo legado e não foi conectado a este módulo. Portanto, ainda não é seguro atribuir ranking competitivo com base no jogo atual.
 
 O módulo é coberto por `test/match-engine.test.js`, incluído em `npm test`. Antes de qualquer implantação, será necessário integrar um processo de jogo confiável (por exemplo, serviço persistente no Cloud Run), autenticação Firebase dos jogadores, persistência transacional de partidas e testes de integração no projeto Firebase de teste. Nenhuma implantação foi realizada.
+
+
+## Adaptador inicial de combate no servidor
+
+`src/combat-adapter.js` fornece uma implementação configurável para ligar o coordenador de partidas ao estado do mundo:
+- cria jogadores e zumbis a partir de spawns definidos pelo servidor;
+- aplica movimento do jogador no estado mantido pelo servidor, respeitando a grade de colisão;
+- controla munição, recarga e intervalo mínimo entre disparos;
+- percorre a linha de tiro no servidor e interrompe o disparo em paredes;
+- aplica dano ao zumbi e só retorna um abate quando o HP chega a zero; o coordenador então deduplica o ID e chama o gravador de abates verificados.
+
+O mapa, os pontos de spawn e os parâmetros da arma são configurações confiáveis do processo servidor, nunca dados aceitos do navegador. Este adaptador ainda não implementa a IA/ataque dos zumbis, sincronização em tempo real, persistência distribuída do estado da partida nem o serviço persistente que hospedará o motor. Não conectá-lo ao cliente como fonte competitiva antes dessas partes e de testes de integração com Firebase Emulator/Cloud Run.
