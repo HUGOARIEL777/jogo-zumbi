@@ -8,13 +8,14 @@ function fakeFirestore() {
   const docs = new Map();
   const firestore = {
     collection(name) {
-      assert.equal(name, 'partidas-autoritativas');
-      return { doc(id) { return { id, get: async () => snapshot(docs.get(id)) }; } };
+      assert.ok(['partidas-autoritativas', 'partidas-autoritativas-leases'].includes(name));
+      return { doc(id) { const key = `${name}:${id}`; return { id: key, get: async () => snapshot(docs.get(key)) }; } };
     },
     async runTransaction(work) {
       const writes = [];
       const tx = {
         async get(ref) { return snapshot(docs.get(ref.id)); },
+        set(ref, data) { writes.push(() => docs.set(ref.id, structuredClone(data))); },
         create(ref, data) {
           if (docs.has(ref.id)) throw new Error('already-exists');
           writes.push(() => docs.set(ref.id, structuredClone(data)));
@@ -85,4 +86,35 @@ test('remove somente na versão esperada', async () => {
   await assert.rejects(store.remove(id, 2), /match-version-conflict/);
   assert.deepEqual(await store.remove(id, 1), { removed: true });
   await assert.rejects(store.read(id), /match-not-found/);
+});
+
+test('mutação fenced exige lease atual, token vigente e validade temporal', async () => {
+  let nowMs = 10000;
+  const firestore = fakeFirestore();
+  const store = createFirestoreMatchStore({ firestore, now: () => new Date(nowMs) });
+  await store.create(id, { tick: 0 });
+  const leaseRef = firestore.collection('partidas-autoritativas-leases').doc(id);
+  await firestore.runTransaction(async tx => {
+    tx.set(leaseRef, { ownerId: 'worker_authority_0001', fencingToken: 8, expiresAt: 15000 });
+  });
+  const saved = await store.mutateFenced(id, 1, 'worker_authority_0001', 8, state => {
+    state.tick++;
+    return { status: 'running' };
+  });
+  assert.equal(saved.version, 2);
+  assert.equal(saved.fencingToken, 8);
+  await assert.rejects(
+    store.mutateFenced(id, 2, 'worker_authority_0001', 7, () => {}),
+    /match-lease-lost/
+  );
+  await assert.rejects(
+    store.mutateFenced(id, 2, 'worker_authority_0002', 9, () => {}),
+    /match-lease-lost/
+  );
+  nowMs = 15000;
+  await assert.rejects(
+    store.mutateFenced(id, 2, 'worker_authority_0001', 8, () => {}),
+    /match-lease-lost/
+  );
+  assert.equal((await store.read(id)).version, 2);
 });
