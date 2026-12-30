@@ -52,3 +52,21 @@ test('applies a per-connection message rate limit', async () => {
   assert.equal(socket.closed.code, 1008);
   assert.equal(socket.sent.some(item => item.code === 'rate-limited'), true);
 });
+
+test('does not allow changing Firebase identity on an established socket', async () => {
+  const socket = new FakeSocket();
+  let identity = 'player_uid_0001';
+  const gateway = { handle: async () => ({ ok: true, uid: identity, result: { matchId: 'room-1' } }) };
+  bindMatchSocket(socket, gateway);
+  const frame = () => Buffer.from(JSON.stringify({
+    idToken: 'token-valid-123456789',
+    message: { command: 'create' }
+  }));
+  socket.emit('message', frame());
+  await new Promise(resolve => setImmediate(resolve));
+  identity = 'player_uid_0002';
+  socket.emit('message', frame());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.closed.code, 1008);
+  assert.equal(socket.sent.some(item => item.code === 'connection-identity-changed'), true);
+});
