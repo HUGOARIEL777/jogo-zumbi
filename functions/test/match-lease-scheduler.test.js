@@ -94,3 +94,27 @@ test('persists the completed tick while the fencing lease is still held', async 
     ['release', roomId, ownerId, 7]
   ]);
 });
+
+
+test('allows the runtime to serialize engine step and persistence as one operation', async () => {
+  const { scheduler, calls } = harness({
+    runTick: async (id, claim, step) => {
+      calls.push(['lock-enter', id]);
+      const result = await step();
+      calls.push(['persist-under-lock', id, claim.fencingToken]);
+      calls.push(['lock-exit', id]);
+      return result;
+    }
+  });
+  scheduler.start();
+  await scheduler.tick();
+  await scheduler.stop();
+  assert.deepEqual(calls, [
+    ['acquire', roomId, ownerId],
+    ['lock-enter', roomId],
+    ['step', roomId],
+    ['persist-under-lock', roomId, 7],
+    ['lock-exit', roomId],
+    ['release', roomId, ownerId, 7]
+  ]);
+});
