@@ -21,6 +21,7 @@ function bindMatchSocket(socket, gateway, {
   let windowStartedAt = now();
   let messageCount = 0;
   let lastToken = null;
+  let connectionUid = null;
   const matchIds = new Set();
 
   function send(payload) {
@@ -63,6 +64,14 @@ function bindMatchSocket(socket, gateway, {
 
     lastToken = envelope.idToken;
     const response = await gateway.handle(envelope);
+    if (response?.ok && typeof response.uid === 'string') {
+      if (connectionUid && connectionUid !== response.uid) {
+        send({ ok: false, code: 'connection-identity-changed' });
+        socket.close(1008, 'connection-identity-changed');
+        return;
+      }
+      connectionUid = response.uid;
+    }
     if (response?.ok && response.result?.matchId) matchIds.add(response.result.matchId);
     if (response?.ok && response.result?.reconnected) {
       // Reconnection is already associated with a room previously seen on this socket.
