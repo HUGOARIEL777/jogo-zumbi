@@ -102,3 +102,10 @@ O coordenador de partidas agora expõe `snapshot(matchId)`, que retorna metadado
 As sessões possuem janela de reconexão configurável (padrão: 30 segundos). `disconnect(matchId, uid)` limpa o input pendente e marca o jogador desconectado; inputs de sessões desconectadas são recusados. `reconnect(matchId, uid)` restaura a sessão dentro da janela e reinicia a sequência de comandos. Depois do prazo, o jogador é marcado como desistente e, se o adaptador expuser `world.state.players`, sua entidade é marcada como derrotada. O prazo é avaliado no tick seguinte.
 
 Este é o contrato de ciclo de vida/snapshot em memória. Ainda não substitui transporte WebSocket, armazenamento compartilhado, autenticação de sessão, heartbeat, recuperação após reinício do processo ou testes de carga multi-instância. Não usar como implantação competitiva até conectar um host persistente e validar a sincronização ponta a ponta.
+
+
+### Gateway de comandos autenticados
+
+`src/match-gateway.js` fornece uma fronteira de aplicação para o futuro transporte (por exemplo, WebSocket hospedado em processo persistente). Cada comando exige um Firebase ID token; o gateway chama `verifyIdToken(token, true)` e deriva o UID exclusivamente da identidade verificada. Campos de identidade enviados pelo cliente e campos extras são recusados. O gateway limita o tamanho da mensagem e encaminha apenas create, join, start, input, snapshot, disconnect e reconnect para o motor.
+
+Este módulo **não abre sockets, não faz deploy e não cria sessões persistentes**. A aplicação que hospedar o gateway ainda precisa implementar TLS/WSS, limites por conexão/IP, heartbeat, encerramento de conexões, controle de origem, proteção contra abuso e ciclo de vida do processo. A validação do token ocorre em cada comando; uma integração WebSocket deve definir também política de renovação/reautenticação antes da expiração do token. A identidade autenticada não transforma o motor em serviço multi-instância: o estado das salas continua em memória.
