@@ -27,6 +27,7 @@ function setup(overrides = {}) {
     createWorld: adapter.createWorld,
     applyInput: adapter.applyInput,
     resolveShot: adapter.resolveShot,
+    advanceWorld: adapter.advanceWorld,
     onVerifiedKill: async event => verified.push(event)
   });
   const match = engine.create(uid);
@@ -91,4 +92,46 @@ test('recarregar restaura carregador e cadência impede tiros consecutivos', asy
   engine.submitInput(match.matchId, uid, { sequence: 3, type: 'reload', value: {} });
   await engine.step(match.matchId);
   assert.equal(engine.get(match.matchId).status, 'running');
+});
+
+test('zumbis perseguem jogadores e atacam com intervalo controlado', () => {
+  const adapter = createCombatAdapter({
+    grid,
+    playerSpawns: [{ x: 2.5, y: 1.5 }],
+    zombieSpawns: [{ id: 'zombie_ai', x: 4.5, y: 1.5, hp: 100 }],
+    weapon: { zombieSpeed: 1, zombieAttackRange: 0.7, zombieAttackDamage: 15, zombieAttackCooldownTicks: 3 }
+  });
+  const world = adapter.createWorld({ playerUids: [uid] });
+  const player = world.state.players.get(uid);
+  const zombie = world.state.zombies.get('zombie_ai');
+  const startDistance = Math.hypot(player.x - zombie.x, player.y - zombie.y);
+
+  adapter.advanceWorld(world, { tick: 0 });
+  assert.ok(Math.hypot(player.x - zombie.x, player.y - zombie.y) < startDistance);
+  assert.equal(player.hp, 100);
+
+  zombie.x = 3.1;
+  zombie.y = 1.5;
+  adapter.advanceWorld(world, { tick: 1 });
+  assert.equal(player.hp, 85);
+  adapter.advanceWorld(world, { tick: 2 });
+  assert.equal(player.hp, 85);
+  adapter.advanceWorld(world, { tick: 4 });
+  assert.equal(player.hp, 70);
+});
+
+test('jogador derrotado não recebe novos ataques', () => {
+  const adapter = createCombatAdapter({
+    grid,
+    playerSpawns: [{ x: 2.5, y: 1.5 }],
+    zombieSpawns: [{ id: 'zombie_ai', x: 3.1, y: 1.5, hp: 100 }],
+    weapon: { zombieAttackRange: 0.7, zombieAttackDamage: 100 }
+  });
+  const world = adapter.createWorld({ playerUids: [uid] });
+  adapter.advanceWorld(world, { tick: 0 });
+  const player = world.state.players.get(uid);
+  assert.equal(player.hp, 0);
+  assert.equal(player.alive, false);
+  adapter.advanceWorld(world, { tick: 1 });
+  assert.equal(player.hp, 0);
 });
