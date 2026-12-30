@@ -15,6 +15,11 @@ function createLeasedMatchTickScheduler({
   intervalMs = DEFAULT_TICK_INTERVAL_MS,
   onTickError = () => {},
   onTick = async () => {},
+  runTick = async (matchId, claim, step) => {
+    const result = await step();
+    await onTick(matchId, claim, result);
+    return result;
+  },
   setIntervalFn = setInterval,
   clearIntervalFn = clearInterval
 } = {}) {
@@ -32,6 +37,7 @@ function createLeasedMatchTickScheduler({
   }
   if (typeof onTickError !== 'function') throw new TypeError('onTickError inválido');
   if (typeof onTick !== 'function') throw new TypeError('onTick inválido');
+  if (typeof runTick !== 'function') throw new TypeError('runTick inválido');
 
   let timer = null;
   let cycle = Promise.resolve();
@@ -45,8 +51,7 @@ function createLeasedMatchTickScheduler({
       try {
         claim = await lease.acquire(room.matchId, ownerId);
         if (!claim?.acquired) return;
-        const result = await engine.step(room.matchId);
-        await onTick(room.matchId, claim, result);
+        await runTick(room.matchId, claim, () => engine.step(room.matchId));
       } catch (error) {
         onTickError(error, room.matchId);
       } finally {
