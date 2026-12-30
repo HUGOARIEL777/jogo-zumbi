@@ -93,3 +93,12 @@ O mapa, os pontos de spawn e os parâmetros da arma são configurações confiá
 ### Simulação de zumbis no servidor
 
 O adaptador de combate expõe `advanceWorld`, executado uma vez por tick pelo `match-engine`. Os zumbis usam o campo de distâncias da grade para perseguir jogadores vivos, respeitando paredes; ataques aplicam dano no servidor com alcance e intervalo configuráveis. A vida chega a zero e marca o jogador como derrotado. Isso ainda é um núcleo de simulação: não configura hospedagem contínua, transporte em tempo real nem snapshots/reconexão para clientes.
+
+
+### Snapshots e reconexão multiplayer
+
+O coordenador de partidas agora expõe `snapshot(matchId)`, que retorna metadados da sala, participantes/conectividade e uma cópia do snapshot do mundo (quando o adaptador oferece `snapshot()`). O retorno é serializável e não entrega referências mutáveis internas.
+
+As sessões possuem janela de reconexão configurável (padrão: 30 segundos). `disconnect(matchId, uid)` limpa o input pendente e marca o jogador desconectado; inputs de sessões desconectadas são recusados. `reconnect(matchId, uid)` restaura a sessão dentro da janela e reinicia a sequência de comandos. Depois do prazo, o jogador é marcado como desistente e, se o adaptador expuser `world.state.players`, sua entidade é marcada como derrotada. O prazo é avaliado no tick seguinte.
+
+Este é o contrato de ciclo de vida/snapshot em memória. Ainda não substitui transporte WebSocket, armazenamento compartilhado, autenticação de sessão, heartbeat, recuperação após reinício do processo ou testes de carga multi-instância. Não usar como implantação competitiva até conectar um host persistente e validar a sincronização ponta a ponta.
