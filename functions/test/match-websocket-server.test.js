@@ -10,6 +10,9 @@ class FakeWss extends EventEmitter {
   handleUpgrade(request, socket, head, callback) {
     const ws = new EventEmitter();
     ws.isAlive = true;
+    ws.sent = [];
+    ws.send = value => ws.sent.push(value);
+    ws.close = () => { ws.readyState = 3; ws.emit('close'); };
     ws.ping = () => {};
     ws.terminate = () => { ws.terminated = true; };
     this.clients.add(ws);
