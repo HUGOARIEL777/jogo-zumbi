@@ -170,3 +170,47 @@ test('desconexão expirada marca jogador como desistente e remove vida no mundo'
   assert.equal(snap.world.players[0].alive, false);
   assert.throws(() => engine.reconnect(match.matchId, host), /reconnect-expired/);
 });
+
+
+test('exporta estado recuperável sem inputs transitórios e restaura a partida', () => {
+  const makeWorld = meta => ({
+    meta,
+    snapshot() { return { tick: 4, marker: 'world-state' }; }
+  });
+  const first = setup({ createWorld: makeWorld });
+  const match = first.engine.create(host);
+  first.engine.join(match.matchId, guest);
+  first.engine.start(match.matchId, host);
+  first.engine.submitInput(match.matchId, host, move(3));
+  const saved = first.engine.exportState(match.matchId);
+  assert.equal(saved.schemaVersion, 1);
+  assert.equal(saved.world.marker, 'world-state');
+  assert.equal(saved.players[0].lastSequence, 3);
+  assert.equal(Object.hasOwn(saved.players[0], 'input'), false);
+
+  const second = setup({
+    createWorld: makeWorld,
+    restoreWorld: ({ matchId, playerUids, startedAt, snapshot }) => ({
+      meta: { matchId, playerUids, startedAt }, snapshot: () => ({ ...snapshot })
+    })
+  });
+  const restored = second.engine.restoreState(saved);
+  assert.equal(restored.matchId, match.matchId);
+  assert.equal(restored.status, 'running');
+  assert.deepEqual(second.engine.snapshot(match.matchId).world, saved.world);
+  assert.throws(() => second.engine.restoreState(saved), /match-record-invalid/);
+  assert.throws(() => second.engine.submitInput(match.matchId, host, move(3)), /invalid-input/);
+});
+
+test('exportação de estado não ocorre durante tick em andamento', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const { engine } = setup({ applyInput: async () => { await gate; return {}; } });
+  const match = engine.create(host);
+  engine.start(match.matchId, host);
+  engine.submitInput(match.matchId, host, move(1));
+  const pending = engine.step(match.matchId);
+  assert.throws(() => engine.exportState(match.matchId), /tick-in-progress/);
+  release();
+  await pending;
+});
