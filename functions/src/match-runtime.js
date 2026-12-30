@@ -30,16 +30,20 @@ function createMatchRuntime({
   const lease = createFirestoreMatchLease({ firestore, leaseMs });
   const versions = new Map();
   let started = false;
+  let closed = false;
+
+  function replaceState(target, source) {
+    for (const key of Object.keys(target)) delete target[key];
+    Object.assign(target, source);
+  }
 
   async function persistUnfenced(matchId) {
     const expectedVersion = versions.get(matchId);
     if (!Number.isSafeInteger(expectedVersion)) throw new Error('match-version-unavailable');
     const result = await store.mutate(matchId, expectedVersion, state => {
-      return { status: engine.get(matchId).status, value: engine.exportState(matchId) };
+      replaceState(state, engine.exportState(matchId));
+      return { status: engine.get(matchId).status };
     });
-    // Store state must be replaced with the engine snapshot in the same transaction.
-    // Mutator receives the transaction draft; assign only validated serializable data.
-    // The second write is deliberately not used: all state changes happen atomically.
     versions.set(matchId, result.version);
     return result;
   }
@@ -90,7 +94,10 @@ function createMatchRuntime({
       if (!Number.isSafeInteger(expectedVersion)) throw new Error('match-version-unavailable');
       const result = await store.mutateFenced(
         matchId, expectedVersion, ownerId, claim.fencingToken,
-        state => ({ status: engine.get(matchId).status, value: engine.exportState(matchId) })
+        state => {
+          replaceState(state, engine.exportState(matchId));
+          return { status: engine.get(matchId).status };
+        }
       );
       versions.set(matchId, result.version);
     }
@@ -106,7 +113,7 @@ function createMatchRuntime({
   }
 
   function start() {
-    if (started) return false;
+    if (started || closed) return false;
     started = true;
     scheduler.start();
     return true;
@@ -117,6 +124,7 @@ function createMatchRuntime({
     await scheduler.stop();
     transport.close();
     started = false;
+    closed = true;
     return true;
   }
 
