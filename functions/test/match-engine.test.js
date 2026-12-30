@@ -140,9 +140,11 @@ test('desconexão pausa inputs e permite reconectar dentro da janela', () => {
   const { engine, advance } = setup();
   const match = engine.create(host);
   engine.start(match.matchId, host);
+  engine.submitInput(match.matchId, host, move(7));
   engine.disconnect(match.matchId, host);
-  assert.throws(() => engine.submitInput(match.matchId, host, move(1)), /player-disconnected/);
+  assert.throws(() => engine.submitInput(match.matchId, host, move(8)), /player-disconnected/);
   assert.deepEqual(engine.reconnect(match.matchId, host), { reconnected: true, tick: 0 });
+  assert.throws(() => engine.submitInput(match.matchId, host, move(7)), /invalid-input/);
   assert.equal(engine.snapshot(match.matchId).players[0].connected, true);
 });
 
