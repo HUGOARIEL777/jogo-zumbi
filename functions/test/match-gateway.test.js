@@ -79,3 +79,31 @@ test('normaliza erros do motor sem expor detalhes do token', async () => {
     message: { command: 'create' }
   }), { ok: false, code: 'match-id-collision' });
 });
+
+
+test('aguarda operações assíncronas do runtime antes de responder ao WebSocket', async () => {
+  const expected = { matchId: 'persisted_room_123', status: 'waiting' };
+  const auth = { verifyIdToken: async () => ({ uid }) };
+  const engine = {
+    create: async (id) => {
+      await Promise.resolve();
+      assert.equal(id, uid);
+      return expected;
+    }
+  };
+  const gateway = createAuthenticatedMatchGateway({ auth, engine });
+  assert.deepEqual(await gateway.handle({
+    idToken: 'a-valid-looking-firebase-id-token',
+    message: { command: 'create' }
+  }), { ok: true, uid, result: expected });
+});
+
+test('converte rejeição assíncrona do runtime em erro de protocolo', async () => {
+  const auth = { verifyIdToken: async () => ({ uid }) };
+  const engine = { create: async () => { throw new Error('match-version-conflict'); } };
+  const gateway = createAuthenticatedMatchGateway({ auth, engine });
+  assert.deepEqual(await gateway.handle({
+    idToken: 'a-valid-looking-firebase-id-token',
+    message: { command: 'create' }
+  }), { ok: false, code: 'match-version-conflict' });
+});
