@@ -214,3 +214,25 @@ test('exportação de estado não ocorre durante tick em andamento', async () =>
   release();
   await pending;
 });
+
+
+test('restaura snapshot sobre a sala já carregada após falha de persistência', async () => {
+  const makeWorld = meta => ({
+    meta,
+    snapshot() { return { tick: this.meta.tick ?? 0 }; }
+  });
+  const { engine } = setup({
+    createWorld: makeWorld,
+    restoreWorld: ({ matchId, playerUids, startedAt, snapshot }) => ({
+      meta: { matchId, playerUids, startedAt, tick: snapshot.tick },
+      snapshot() { return { tick: this.meta.tick }; }
+    })
+  });
+  const match = engine.create(host);
+  engine.start(match.matchId, host);
+  const saved = engine.exportState(match.matchId);
+  await engine.step(match.matchId);
+  assert.equal(engine.get(match.matchId).tick, 1);
+  engine.restoreState(saved, { replace: true });
+  assert.equal(engine.get(match.matchId).tick, 0);
+});
