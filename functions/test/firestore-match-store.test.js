@@ -9,7 +9,18 @@ function fakeFirestore() {
   const firestore = {
     collection(name) {
       assert.ok(['partidas-autoritativas', 'partidas-autoritativas-leases'].includes(name));
-      return { doc(id) { const key = `${name}:${id}`; return { id: key, get: async () => snapshot(docs.get(key)) }; } };
+      return {
+        doc(id) { const key = `${name}:${id}`; return { id: key, get: async () => snapshot(docs.get(key)) }; },
+        where(field, operator, values) {
+          assert.equal(field, 'status');
+          assert.equal(operator, 'in');
+          return { get: async () => ({
+            docs: [...docs.entries()]
+              .filter(([key, data]) => key.startsWith(`${name}:`) && values.includes(data.status))
+              .map(([key, data]) => ({ id: key.slice(name.length + 1), data: () => structuredClone(data) }))
+          }) };
+        }
+      };
     },
     async runTransaction(work) {
       const writes = [];
@@ -117,4 +128,19 @@ test('mutação fenced exige lease atual, token vigente e validade temporal', as
     /match-lease-lost/
   );
   assert.equal((await store.read(id)).version, 2);
+});
+
+
+test('lista somente partidas waiting/running para recuperação no boot', async () => {
+  const store = createFirestoreMatchStore({ firestore: fakeFirestore() });
+  await store.create(id, { tick: 0 });
+  await store.mutate(id, 1, state => ({ status: 'running' }));
+  const completedId = 'match_completed_1234';
+  await store.create(completedId, { tick: 9 });
+  await store.mutate(completedId, 1, () => ({ status: 'completed' }));
+  const active = await store.listRecoverable();
+  assert.equal(active.length, 1);
+  assert.equal(active[0].matchId, id);
+  assert.equal(active[0].status, 'running');
+  assert.equal(active[0].version, 2);
 });
