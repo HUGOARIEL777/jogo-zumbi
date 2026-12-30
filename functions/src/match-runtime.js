@@ -1,0 +1,126 @@
+'use strict';
+
+const { createAuthenticatedMatchGateway } = require('./match-gateway');
+const { createMatchWebSocketServer } = require('./match-websocket-server');
+const { createFirestoreMatchStore } = require('./firestore-match-store');
+const { createFirestoreMatchLease } = require('./firestore-match-lease');
+const { createLeasedMatchTickScheduler } = require('./match-lease-scheduler');
+
+const OWNER_ID_RE = /^[A-Za-z0-9_-]{16,128}$/;
+
+/**
+ * Compose the already-tested authoritative engine with Firestore persistence,
+ * fenced tick writes and authenticated WebSocket transport.
+ *
+ * The caller supplies an engine configured with trusted server-side world
+ * adapters. This module never accepts game state from browser clients.
+ */
+function createMatchRuntime({
+  firestore, auth, engine, httpServer, WebSocketServer, allowedOrigins,
+  ownerId, leaseMs = 15000, intervalMs = 50, heartbeatMs = 30000,
+  maxConnections = 200, onError = () => {}
+} = {}) {
+  if (!firestore || !auth || !engine || !httpServer || !WebSocketServer) {
+    throw new TypeError('firestore, auth, engine, httpServer e WebSocketServer são obrigatórios');
+  }
+  if (!OWNER_ID_RE.test(ownerId || '')) throw new TypeError('owner-id-invalid');
+  if (typeof onError !== 'function') throw new TypeError('onError inválido');
+
+  const store = createFirestoreMatchStore({ firestore });
+  const lease = createFirestoreMatchLease({ firestore, leaseMs });
+  const versions = new Map();
+  let started = false;
+
+  async function persistUnfenced(matchId) {
+    const expectedVersion = versions.get(matchId);
+    if (!Number.isSafeInteger(expectedVersion)) throw new Error('match-version-unavailable');
+    const result = await store.mutate(matchId, expectedVersion, state => {
+      return { status: engine.get(matchId).status, value: engine.exportState(matchId) };
+    });
+    // Store state must be replaced with the engine snapshot in the same transaction.
+    // Mutator receives the transaction draft; assign only validated serializable data.
+    // The second write is deliberately not used: all state changes happen atomically.
+    versions.set(matchId, result.version);
+    return result;
+  }
+
+  async function createAndPersist(uid) {
+    const match = engine.create(uid);
+    const initial = engine.exportState(match.matchId);
+    const saved = await store.create(match.matchId, initial);
+    versions.set(match.matchId, saved.version);
+    return match;
+  }
+
+  async function mutateAndPersist(method, args, matchId) {
+    const result = engine[method](...args);
+    await persistUnfenced(matchId);
+    return result;
+  }
+
+  const gatewayEngine = {
+    async create(uid) { return createAndPersist(uid); },
+    async join(matchId, uid) { return mutateAndPersist('join', [matchId, uid], matchId); },
+    async start(matchId, uid) { return mutateAndPersist('start', [matchId, uid], matchId); },
+    async submitInput(matchId, uid, packet) {
+      return mutateAndPersist('submitInput', [matchId, uid, packet], matchId);
+    },
+    async disconnect(matchId, uid) {
+      return mutateAndPersist('disconnect', [matchId, uid], matchId);
+    },
+    async reconnect(matchId, uid) {
+      return mutateAndPersist('reconnect', [matchId, uid], matchId);
+    },
+    snapshot(matchId) { return engine.snapshot(matchId); }
+  };
+
+  const gateway = createAuthenticatedMatchGateway({ auth, engine: gatewayEngine });
+  const transport = createMatchWebSocketServer({
+    httpServer, gateway, WebSocketServer, allowedOrigins, maxConnections, heartbeatMs
+  });
+
+  const scheduler = createLeasedMatchTickScheduler({
+    engine,
+    lease,
+    ownerId,
+    intervalMs,
+    onTickError: (error, matchId) => onError(error, { phase: 'tick', matchId }),
+    onTick: async (matchId, claim) => {
+      const expectedVersion = versions.get(matchId);
+      if (!Number.isSafeInteger(expectedVersion)) throw new Error('match-version-unavailable');
+      const result = await store.mutateFenced(
+        matchId, expectedVersion, ownerId, claim.fencingToken,
+        state => ({ status: engine.get(matchId).status, value: engine.exportState(matchId) })
+      );
+      versions.set(matchId, result.version);
+    }
+  });
+
+  async function restoreMatch(matchId) {
+    if (started) throw new Error('restore-must-run-before-start');
+    if (versions.has(matchId)) throw new Error('match-already-loaded');
+    const saved = await store.read(matchId);
+    engine.restoreState(saved.state);
+    versions.set(matchId, saved.version);
+    return engine.get(matchId);
+  }
+
+  function start() {
+    if (started) return false;
+    started = true;
+    scheduler.start();
+    return true;
+  }
+
+  async function stop() {
+    if (!started) return false;
+    await scheduler.stop();
+    transport.close();
+    started = false;
+    return true;
+  }
+
+  return { gateway, transport, scheduler, store, lease, restoreMatch, start, stop };
+}
+
+module.exports = { createMatchRuntime };
