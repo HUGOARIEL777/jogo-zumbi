@@ -121,3 +121,17 @@ Este módulo **não abre sockets, não faz deploy e não cria sessões persisten
 - ao fechar, tenta sinalizar desconexão das salas ao gateway.
 
 O adaptador **não cria nem configura o servidor HTTP/WSS**, não valida a origem do handshake, não configura TLS, proxy, autenticação na etapa de upgrade, heartbeat/ping-pong nem limites globais por IP. A camada de hospedagem deve aplicar essas proteções antes de aceitar a conexão. O estado das salas continua em memória e o fechamento depende de um token ainda válido; por isso, isto não é ainda um serviço de produção nem um transporte implantado. Os testes do adaptador estão em `test/match-websocket.test.js` e foram adicionados ao comando `npm test`.
+
+
+### Host WebSocket endurecido (preparação para serviço persistente)
+
+`src/match-websocket-server.js` cria um host WSS sobre um servidor HTTP já existente:
+- exige uma lista explícita de origens HTTPS permitidas e rejeita upgrades sem origem autorizada;
+- limita conexões simultâneas (padrão: 200);
+- define payload máximo de 8 KiB e desativa compressão por mensagem;
+- executa heartbeat ping/pong e encerra conexões que deixam de responder;
+- conecta o WSS ao adaptador/gateway autenticado e oferece encerramento ordenado.
+
+A dependência de runtime `ws` foi adicionada. O host não cria o servidor HTTP, não termina TLS e não substitui proxy reverso. Em produção, executar atrás de HTTPS/WSS (por exemplo, Cloud Run + proxy), configurar limites adicionais por IP/usuário no edge e fornecer `allowedOrigins` com os domínios exatos de teste. O ID token Firebase continua sendo validado pelo gateway em cada mensagem; não enviar tokens em query strings. Ainda não existe estado de partida distribuído: múltiplas instâncias não podem compartilhar salas até adicionar armazenamento/coordenação distribuída. Não há deploy configurado nem realizado.
+
+Os testes de host estão em `test/match-websocket-server.test.js` e fazem parte de `npm test`. O teste automatizado precisa ser executado em CI antes de qualquer implantação.
