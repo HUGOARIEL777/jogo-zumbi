@@ -33,7 +33,7 @@ test('identidade do jogador vem do token Firebase verificado, não da mensagem',
     idToken: 'a-valid-looking-firebase-id-token',
     message: { command: 'create' }
   });
-  assert.deepEqual(result, { ok: true, result: { matchId: 'room_123', host: uid } });
+  assert.deepEqual(result, { ok: true, uid, result: { matchId: 'room_123', host: uid } });
   assert.deepEqual(calls, [{ token: 'a-valid-looking-firebase-id-token', checkRevoked: true }]);
 });
 
@@ -63,11 +63,11 @@ test('encaminha comandos permitidos usando UID autenticado', async () => {
   const matchId = 'room_123';
   const packet = { sequence: 1, type: 'move', value: { x: 1, y: 0 } };
   assert.deepEqual(await gateway.handle({ idToken, message: { command: 'join', matchId } }),
-    { ok: true, result: { room: matchId, uid } });
+    { ok: true, uid, result: { room: matchId, uid } });
   assert.deepEqual(await gateway.handle({ idToken, message: { command: 'input', matchId, packet } }),
-    { ok: true, result: { room: matchId, uid, packet } });
+    { ok: true, uid, result: { room: matchId, uid, packet } });
   assert.deepEqual(await gateway.handle({ idToken, message: { command: 'reconnect', matchId } }),
-    { ok: true, result: { room: matchId, uid, reconnected: true } });
+    { ok: true, uid, result: { room: matchId, uid, reconnected: true } });
 });
 
 test('normaliza erros do motor sem expor detalhes do token', async () => {
