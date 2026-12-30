@@ -130,7 +130,7 @@ function createMatchEngine({
     if (now() - player.disconnectedAt > disconnectGraceMs) throw new Error('reconnect-expired');
     player.connected = true;
     player.disconnectedAt = null;
-    player.lastSequence = -1;
+    // Keep the last accepted sequence across reconnects to reject replayed packets.
     player.input = null;
     return { reconnected: true, tick: match.tick };
   }
