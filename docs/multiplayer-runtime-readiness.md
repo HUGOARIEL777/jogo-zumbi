@@ -46,3 +46,28 @@ The decoder must validate schema/version, bounds, IDs and referential integrity 
 ## Current status
 
 The modules are building blocks only. Firestore persistence is not wired into match-engine, the scheduler is not started by a hosted runtime, and no durable cross-instance lease/registry is implemented. Therefore restart recovery and production-grade multiplayer are not yet available.
+
+## Revisão de integração do cliente — 2026-12-30
+
+Esta revisão complementa o estado acima após a criação de `src/match-runtime.js`. O runtime agora compõe gateway autenticado, host WebSocket, store Firestore, lease e scheduler. Isso é uma composição de módulos, mas não é ainda um processo de servidor implantável nem prova de integração funcional com o navegador.
+
+### Evidências atuais no código
+
+- `teste/index.html` ainda carrega PeerJS e usa o protocolo legado de sala/host. A página não abre uma conexão WebSocket para `match-websocket-server.js` nem envia Firebase ID tokens no envelope `{ idToken, message }` esperado pelo transporte.
+- O runtime recebe `engine`, `httpServer`, `WebSocketServer`, `allowedOrigins` e `ownerId` por injeção; não existe, nesta etapa, um entrypoint que crie esses recursos, configure o mapa/spawns do modo atual e inicie o runtime em um processo hospedado.
+- O adaptador de combate recebe grade, spawns e configuração da arma por injeção. A página do jogo mantém sua própria grade e simulação; não existe ainda uma configuração compartilhada validada entre cliente e servidor.
+- `match-runtime.test.js` cobre atualmente a validação de dependências e do owner ID, mas não executa um ciclo integrado create/join/start/input/tick/persist/recover sobre Firestore Emulator e WebSocket real.
+- O callback de abate verificado do motor ainda precisa ser ligado ao gravador de eventos/estatísticas com idempotência e ao documento autoritativo de partida exigido pelo endpoint de ingestão.
+
+### Sequência de trabalho obrigatória
+
+1. Extrair e versionar a configuração do mapa e spawns, validando que todas as posições são células caminháveis e que o limite de jogadores tem spawns suficientes.
+2. Criar um entrypoint de serviço persistente que inicialize Firebase Admin, autenticação, engine + combat adapter, HTTP/WSS, allowlist de origem exclusiva do host de teste, lease/scheduler e encerramento gracioso. O processo deve falhar fechado quando variáveis/segredos de teste estiverem ausentes.
+3. Fazer o runtime criar/atualizar o documento `partidas-autoritativas/{matchId}` com status, jogadores e timestamps coerentes com a ingestão de abates; conectar o callback de morte ao registro idempotente e à estatística mensal.
+4. Migrar a página `/teste/` do PeerJS para o protocolo WebSocket autenticado. O navegador pode enviar apenas comandos de controle; snapshots, posições, dano, mortes, munição e abates devem vir do servidor.
+5. Adicionar testes de contrato do cliente, integração com WSS local, Firestore Emulator para persistência/lease/recuperação, e prova de que uma morte gera exatamente um incremento mensal.
+6. Só depois configurar deploy isolado (serviço e Firebase de teste), validar a URL HTTPS real e confirmar que a página de teste usa essa URL. Não alterar a branch `main`, o Firebase público ou o deploy público durante esta etapa.
+
+### Critério de pronto para teste jogável
+
+Uma partida com pelo menos dois clientes autenticados deve ser criada, iniciada, receber comandos, sincronizar snapshots, registrar uma morte confirmada uma única vez, sobreviver a uma reconexão e recuperar estado após reinício do processo. Testes unitários verdes, isoladamente, não satisfazem este critério.
