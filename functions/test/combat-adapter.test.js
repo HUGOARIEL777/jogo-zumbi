@@ -116,6 +116,9 @@ test('zumbis perseguem jogadores e atacam com intervalo controlado', () => {
   assert.equal(player.hp, 85);
   adapter.advanceWorld(world, { tick: 2 });
   assert.equal(player.hp, 85);
+  // Mantém o zumbi dentro do alcance para isolar a regra do cooldown.
+  zombie.x = 3.1;
+  zombie.y = 1.5;
   adapter.advanceWorld(world, { tick: 4 });
   assert.equal(player.hp, 70);
 });
