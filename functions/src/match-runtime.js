@@ -75,7 +75,7 @@ function createMatchRuntime({
         await persistUnfenced(matchId);
         return result;
       } catch (error) {
-        engine.restoreState(before.state);
+        engine.restoreState(before.state, { replace: true });
         versions.set(matchId, before.version);
         throw error;
       }
