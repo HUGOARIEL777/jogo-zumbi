@@ -43,6 +43,7 @@ function createMatchEngine({
   applyInput,
   resolveShot,
   advanceWorld = async () => {},
+  restoreWorld,
   onVerifiedKill = async () => {},
   disconnectGraceMs = DEFAULT_DISCONNECT_GRACE_MS
 } = {}) {
@@ -225,8 +226,77 @@ function createMatchEngine({
     return [...matches.values()].filter(match => match.status === 'running').map(publicMatch);
   }
 
+  // Persisted snapshots deliberately exclude transient inputs and in-flight promises.
+  function exportState(matchId) {
+    const match = getMatch(matchId);
+    if (match.stepInFlight) throw new Error('tick-in-progress');
+    return {
+      schemaVersion: 1,
+      id: match.id,
+      status: match.status,
+      createdAt: match.createdAt,
+      startedAt: match.startedAt,
+      endedAt: match.endedAt,
+      tick: match.tick,
+      players: [...match.players].map(([uid, player]) => ({
+        uid, lastSequence: player.lastSequence, connected: player.connected,
+        disconnectedAt: player.disconnectedAt, forfeited: player.forfeited
+      })),
+      kills: [...match.kills].map(([zombieId, uid]) => ({ zombieId, uid })),
+      world: match.world && typeof match.world.snapshot === 'function'
+        ? match.world.snapshot() : null
+    };
+  }
+
+  function restoreState(record) {
+    if (typeof restoreWorld !== 'function') throw new Error('world-restore-unavailable');
+    if (!record || typeof record !== 'object' || Array.isArray(record) ||
+        record.schemaVersion !== 1 || typeof record.id !== 'string' ||
+        !/^[A-Za-z0-9_-]{16,80}$/.test(record.id) || matches.has(record.id) ||
+        !['waiting', 'running', 'completed'].includes(record.status) ||
+        !Number.isSafeInteger(record.createdAt) || record.createdAt < 0 ||
+        !(record.startedAt === null || Number.isSafeInteger(record.startedAt)) ||
+        !(record.endedAt === null || Number.isSafeInteger(record.endedAt)) ||
+        !Number.isSafeInteger(record.tick) || record.tick < 0 ||
+        !Array.isArray(record.players) || record.players.length < 1 || record.players.length > MAX_PLAYERS ||
+        !Array.isArray(record.kills) || !record.world && record.status !== 'waiting') {
+      throw new TypeError('match-record-invalid');
+    }
+    const players = new Map();
+    for (const item of record.players) {
+      if (!item || !validUid(item.uid) || players.has(item.uid) ||
+          !Number.isSafeInteger(item.lastSequence) || item.lastSequence < -1 ||
+          typeof item.connected !== 'boolean' || typeof item.forfeited !== 'boolean' ||
+          !(item.disconnectedAt === null || Number.isSafeInteger(item.disconnectedAt))) {
+        throw new TypeError('match-player-record-invalid');
+      }
+      players.set(item.uid, {
+        lastSequence: item.lastSequence, input: null, connected: item.connected,
+        disconnectedAt: item.disconnectedAt, forfeited: item.forfeited
+      });
+    }
+    const kills = new Map();
+    for (const item of record.kills) {
+      if (!item || typeof item.zombieId !== 'string' ||
+          !/^[A-Za-z0-9_-]{1,80}$/.test(item.zombieId) || !players.has(item.uid) ||
+          kills.has(item.zombieId)) throw new TypeError('match-kill-record-invalid');
+      kills.set(item.zombieId, item.uid);
+    }
+    const world = record.world === null ? null : restoreWorld({
+      matchId: record.id, playerUids: [...players.keys()],
+      startedAt: record.startedAt, snapshot: record.world
+    });
+    if (record.status !== 'waiting' && !world) throw new TypeError('match-world-record-invalid');
+    matches.set(record.id, {
+      id: record.id, status: record.status, createdAt: record.createdAt,
+      startedAt: record.startedAt, endedAt: record.endedAt, tick: record.tick,
+      players, world, kills, stepInFlight: null
+    });
+    return publicMatch(matches.get(record.id));
+  }
+
   return { create, join, start, submitInput, disconnect, reconnect, snapshot, step, finish,
-    listRunning, get: (id) => publicMatch(getMatch(id)) };
+    exportState, restoreState, listRunning, get: (id) => publicMatch(getMatch(id)) };
 
 }
 
