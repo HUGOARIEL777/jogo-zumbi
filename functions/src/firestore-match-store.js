@@ -12,6 +12,7 @@ function createFirestoreMatchStore({ firestore, now = () => new Date() } = {}) {
   }
 
   const rooms = firestore.collection('partidas-autoritativas');
+  const leases = firestore.collection('partidas-autoritativas-leases');
 
   function refFor(matchId) {
     if (typeof matchId !== 'string' || !MATCH_ID_RE.test(matchId)) {
@@ -95,6 +96,52 @@ function createFirestoreMatchStore({ firestore, now = () => new Date() } = {}) {
     });
   }
 
+
+  /**
+   * Atomically mutate a match only while the caller still owns its current
+   * unexpired distributed lease. The lease document is read in the same
+   * Firestore transaction as the match document, so a superseded worker cannot
+   * commit a stale tick after another worker acquires a higher fencing token.
+   */
+  async function mutateFenced(matchId, expectedVersion, ownerId, fencingToken, mutator) {
+    if (typeof ownerId !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(ownerId) ||
+        !Number.isSafeInteger(fencingToken) || fencingToken < 1 ||
+        !Number.isSafeInteger(expectedVersion) || expectedVersion < 1 ||
+        typeof mutator !== 'function') {
+      throw new TypeError('fenced-mutation-invalid');
+    }
+    const ref = refFor(matchId);
+    const leaseRef = leases.doc(matchId);
+    return firestore.runTransaction(async tx => {
+      const [snap, leaseSnap] = await Promise.all([tx.get(ref), tx.get(leaseRef)]);
+      if (!snap.exists) throw new Error('match-not-found');
+      if (!leaseSnap.exists) throw new Error('match-lease-missing');
+      const lease = leaseSnap.data();
+      const timestamp = now().getTime();
+      if (lease.ownerId !== ownerId || lease.fencingToken !== fencingToken ||
+          !Number.isFinite(lease.expiresAt) || lease.expiresAt <= timestamp) {
+        throw new Error('match-lease-lost');
+      }
+      const current = snap.data();
+      if (current.schemaVersion !== 1 || !Number.isSafeInteger(current.version) ||
+          !current.state || typeof current.state !== 'object') {
+        throw new Error('match-record-corrupt');
+      }
+      if (current.version !== expectedVersion) throw new Error('match-version-conflict');
+      const draft = JSON.parse(JSON.stringify(current.state));
+      const result = await mutator(draft, { version: current.version, status: current.status });
+      const nextState = validateState(draft);
+      const nextStatus = result?.status ?? current.status;
+      if (!['waiting', 'running', 'completed', 'aborted'].includes(nextStatus)) {
+        throw new Error('match-status-invalid');
+      }
+      const nextVersion = current.version + 1;
+      tx.update(ref, { state: nextState, status: nextStatus, version: nextVersion, updatedAt: now() });
+      return { matchId, version: nextVersion, status: nextStatus, result: result?.value ?? null,
+        fencingToken };
+    });
+  }
+
   async function remove(matchId, expectedVersion) {
     const ref = refFor(matchId);
     return firestore.runTransaction(async tx => {
@@ -106,7 +153,7 @@ function createFirestoreMatchStore({ firestore, now = () => new Date() } = {}) {
     });
   }
 
-  return { create, read, mutate, remove };
+  return { create, read, mutate, mutateFenced, remove };
 }
 
 module.exports = { MAX_STATE_BYTES, createFirestoreMatchStore };
