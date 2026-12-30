@@ -248,11 +248,11 @@ function createMatchEngine({
     };
   }
 
-  function restoreState(record) {
+  function restoreState(record, { replace = false } = {}) {
     if (typeof restoreWorld !== 'function') throw new Error('world-restore-unavailable');
     if (!record || typeof record !== 'object' || Array.isArray(record) ||
         record.schemaVersion !== 1 || typeof record.id !== 'string' ||
-        !/^[A-Za-z0-9_-]{16,80}$/.test(record.id) || matches.has(record.id) ||
+        !/^[A-Za-z0-9_-]{16,80}$/.test(record.id) || (matches.has(record.id) && !replace) ||
         !['waiting', 'running', 'completed'].includes(record.status) ||
         !Number.isSafeInteger(record.createdAt) || record.createdAt < 0 ||
         !(record.startedAt === null || Number.isSafeInteger(record.startedAt)) ||
