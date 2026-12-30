@@ -42,7 +42,8 @@ function createZombieWorld({ grid, players = [], zombies = [] } = {}) {
         state.zombies.has(z.id)) throw new TypeError('zumbi-inválido');
     state.zombies.set(z.id, {
       id: z.id, kind: z.kind ?? 'c', x: z.x, y: z.y,
-      hp: z.hp, speed: z.speed ?? 0, attackCooldown: z.attackCooldown ?? 0
+      hp: z.hp, speed: z.speed ?? 0, attackCooldown: z.attackCooldown ?? 0,
+      alive: z.alive !== false, nextAttackTick: z.nextAttackTick ?? 0
     });
   }
 
