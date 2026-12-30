@@ -149,3 +149,14 @@ Os testes de host estão em `test/match-websocket-server.test.js` e fazem parte 
 Os testes unitários com Firestore falso estão em `test/firestore-match-store.test.js` e foram incluídos em `npm test`.
 
 **Limite atual:** este repositório ainda não foi ligado ao `match-engine` nem ao host WebSocket. O motor mantém as salas em memória; portanto, não alegar recuperação após reinício nem suporte multi-instância. O próximo trabalho é adaptar o coordenador para persistir transições e ticks com controle de versão, tratar conflitos/retries e adicionar testes com Firestore Emulator. O documento Firestore deve ser gravável apenas pelo Admin SDK; não abrir escrita a clientes. Nenhuma implantação foi feita.
+
+
+### Scheduler de ticks autoritativos
+
+O módulo `src/match-tick-scheduler.js` dirige os ticks do motor no servidor em
+intervalo configurável (padrão de 50 ms), sem depender de mensagens dos clientes.
+Ele enumera somente salas em execução por `engine.listRunning()`, usa
+`engine.step()` para preservar a serialização por sala e isola falhas entre salas.
+O host precisa iniciar e parar explicitamente o scheduler junto do ciclo de vida
+do processo. Este módulo não configura sozinho um processo de hospedagem nem
+conecta o armazenamento Firestore ao motor.
