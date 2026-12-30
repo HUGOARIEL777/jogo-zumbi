@@ -109,3 +109,15 @@ Este é o contrato de ciclo de vida/snapshot em memória. Ainda não substitui t
 `src/match-gateway.js` fornece uma fronteira de aplicação para o futuro transporte (por exemplo, WebSocket hospedado em processo persistente). Cada comando exige um Firebase ID token; o gateway chama `verifyIdToken(token, true)` e deriva o UID exclusivamente da identidade verificada. Campos de identidade enviados pelo cliente e campos extras são recusados. O gateway limita o tamanho da mensagem e encaminha apenas create, join, start, input, snapshot, disconnect e reconnect para o motor.
 
 Este módulo **não abre sockets, não faz deploy e não cria sessões persistentes**. A aplicação que hospedar o gateway ainda precisa implementar TLS/WSS, limites por conexão/IP, heartbeat, encerramento de conexões, controle de origem, proteção contra abuso e ciclo de vida do processo. A validação do token ocorre em cada comando; uma integração WebSocket deve definir também política de renovação/reautenticação antes da expiração do token. A identidade autenticada não transforma o motor em serviço multi-instância: o estado das salas continua em memória.
+
+
+### Transporte WebSocket (adaptador inicial)
+
+`src/match-websocket.js` liga conexões WebSocket já aceitas ao gateway autenticado:
+- valida o envelope `{ idToken, message }` e encaminha cada comando ao gateway;
+- serializa o processamento de mensagens por conexão;
+- limita o tamanho do frame (8 KiB) e a taxa por conexão (60 mensagens/10 s);
+- fecha conexões que excedem os limites e acompanha as salas vistas na conexão;
+- ao fechar, tenta sinalizar desconexão das salas ao gateway.
+
+O adaptador **não cria nem configura o servidor HTTP/WSS**, não valida a origem do handshake, não configura TLS, proxy, autenticação na etapa de upgrade, heartbeat/ping-pong nem limites globais por IP. A camada de hospedagem deve aplicar essas proteções antes de aceitar a conexão. O estado das salas continua em memória e o fechamento depende de um token ainda válido; por isso, isto não é ainda um serviço de produção nem um transporte implantado. Os testes do adaptador estão em `test/match-websocket.test.js` e foram adicionados ao comando `npm test`.
