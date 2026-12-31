@@ -1,5 +1,10 @@
 <!doctype html>
-<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0d1117"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="icone-192.png"><style>html,body{margin:0;height:100%}[hidden]{display:none!important}</style>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0d1117"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="icone-192.png"><style>html,body{margin:0;height:100%}[hidden]{display:none!important}#fr{position:absolute;inset:0;z-index:5;overflow:auto;padding:12px 16px;background:radial-gradient(circle at 50% 0%,#33224a,#0d1117 60%);text-align:center}#fr[hidden]{display:none}#ov:has(~ #fr:not([hidden])){visibility:hidden}
+#fr #amigos{margin:auto}#fr button{font:700 13px system-ui;color:var(--fg);background:#1c2330;border:1px solid #485066;border-radius:8px;padding:8px 12px}
+#fr #fv{float:left}#fr .abas{display:flex;gap:6px;margin:8px 0;clear:both}#fr .abas button{flex:1}#fr .abas [aria-pressed="true"],#fr .chamar{background:var(--acc);color:#0d1117}
+#amigos:not([data-aba="b"]) .linha,#amigos[data-aba="a"] [data-t="s"],#amigos[data-aba="s"] [data-t="a"],#amigos[data-aba="b"] .amigo{display:none}
+#fr .amigo{display:flex;align-items:center;gap:8px;text-align:left;border-top:1px solid #485066;padding:8px 0}#fr .amigo span{flex:1}
+</style>
 <title>Noite Sombria</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -120,7 +125,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div id="tc"><h1 id="t">Noite Sombria</h1><p id="d"></p></div>
 <div id="mo"></div>
 <button id="rb">🏆 Ranking</button>
-<div id="menu"><button id="cb">🎒 Cofre</button><button id="pb">👤 Perfil</button><button id="zb">🧟 Zumbis</button><button id="hb">❔ Como jogar</button></div>
+<div id="menu"><button id="cb">🎒 Cofre</button><button id="pb">👤 Perfil</button><button id="fb">👥 Amigos</button><button id="zb">🧟 Zumbis</button><button id="hb">❔ Como jogar</button></div>
 <canvas id="hero" width="360" height="240" aria-label="Seu personagem"></canvas>
 <div id="salas"><button id="mk">Criar sala</button><button id="jn">Entrar em sala</button></div>
 <div id="jogar"><div class="row" id="df" role="group" aria-label="Dificuldade"><button data-d="0">Fácil</button><button data-d="1">Normal</button><button data-d="2">Difícil</button></div><button id="go">Jogar</button></div>
@@ -130,7 +135,10 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div id="cf" hidden role="dialog" aria-label="Cofre"><h2>Cofre</h2><p id="ci"></p><div class="row"><button id="tp">Personagem</button><button id="ta">Armas</button></div><div id="sk"></div><button id="cc">← Voltar</button></div>
 <button id="st" hidden><b>Noite Sombria</b><span>Toque para começar</span></button>
 <div id="rk" hidden role="dialog" aria-label="Ranking"><h2>🏆 Ranking</h2><div id="rl"></div><p id="rs" role="status"></p><button id="rc">← Voltar</button></div>
-<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><div id="amigos"><h3>👥 Amigos — TESTE</h3><div class="linha"><input id="amigoId" inputmode="numeric" maxlength="9" placeholder="ID do jogador"><button id="adicionarAmigo">Enviar pedido</button></div><p id="amigosStatus">Entre com Google para adicionar amigos.</p><div id="amigosLista"></div></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
+<div id="fr" hidden role="dialog" aria-label="Amigos"><div id="amigos" data-aba="a"><button id="fv">← Voltar</button><h3>👥 Amigos</h3>
+<div class="abas"><button data-a="a" aria-pressed="true">Amigos</button><button data-a="b">Adicionar</button><button data-a="s">Solicitações <b id="ns"></b></button></div>
+<div class="linha"><input id="amigoId" inputmode="numeric" maxlength="9" placeholder="ID do jogador"><button id="adicionarAmigo">Enviar pedido</button></div><p id="amigosStatus">Entre com Google para adicionar amigos.</p><div id="amigosLista"></div></div></div>
+<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
 </div>
 <script>
 // versão de teste (pasta /teste/): dados e salas separados. Na versão principal isto não faz nada.
@@ -306,7 +314,7 @@ peer.on('error',()=>leave('Não deu para criar a sala. Tente de novo.'));
 peer.on('connection',c=>{c.on('open',()=>{if(others.size>=3){c.close();return}let n=2;while([...others.values()].some(o=>o.n===n))n++;others.set(c.peer,{conn:c,apelido:c.apelido,n,k:0,x:11.5,y:10.5,hp:100});if(run)send(c,{t:'go',dif});else count()});
 c.on('data',m=>{if(m.t==='nome'){c.apelido=limpa(m.nome);if(m.pf)c.pf=limpaPf(m.pf)}if(m.t==='like'&&c.pf){if(m.to===perfil.id)ganhaLike(c.pf.id);else for(const q of others.values())if(q.conn.pf?.id===m.to)send(q.conn,{t:'like',de:c.pf.id})}const o=others.get(c.peer);if(!o||o.conn!==c)return;if(m.t==='nome')o.apelido=limpa(m.nome);if(m.t==='p'){o.x=m.x;o.y=m.y;o.hp=m.hp}if(m.t==='hit'){const e=z.find(e=>e.id===m.id);if(e)damage(e,m.d,o)}if(m.t==='take')items=items.filter(i=>i.id!==m.id)});
 c.on('close',()=>{others.delete(c.peer);if(!run)count()})})}
-function join(){const k=(prompt('Código da sala')||'').trim().toUpperCase();if(!k)return;if(!window.Peer)return lobby('Noite Sombria','Sem conexão para o modo online.','Jogar');leave('Conectando…');code=k;
+function join(convite){const k=((typeof convite==='string'?convite:prompt('Código da sala'))||'').trim().toUpperCase();if(!k)return;if(!window.Peer)return lobby('Noite Sombria','Sem conexão para o modo online.','Jogar');leave('Conectando…');code=k;
 peer=new Peer();peer.on('error',()=>leave('Sala não encontrada ou sem conexão.'));
 peer.on('open',()=>{const c=peer.connect(PRE+k);guest=c;c.on('open',()=>{send(c,{t:'nome',nome:meuNome});$('go').hidden=true;$('d').textContent=`Você entrou na sala ${k}. Aguarde o dono começar.`});c.on('data',receive);c.on('close',()=>leave('A sala foi fechada ou está cheia.'))})}
 function receive(m){if(m.t==='sala')sala=m.lista.map(q=>({nome:limpa(q.nome),pf:limpaPf(q.pf)}));if(m.t==='like')ganhaLike(num(m.de));if(m.t==='go'){setD(m.dif);start();wave=0;z=[];items=[];taken.clear()}
@@ -340,6 +348,8 @@ for(const[a,b]of[['Nível',nivel(xpDe(q))],['XP',barra(xpDe(q))],['ID',q.id],['C
 if(outro){const b=document.createElement('button');b.textContent=curtiu.has(q.id)?'Curtido ✓':'👍 Curtir';b.disabled=curtiu.has(q.id);b.onclick=()=>curtir(q.id);d.append(b)}return d}
 function desenhaPerfil(){if($('pf').hidden)return;const chave=JSON.stringify([meuNome,perfil,sala,[...curtiu]]);if(chave===ultimo)return;ultimo=chave;
 $('cards').replaceChildren(cartao(meuNome||'Você',perfil),...sala.map(q=>cartao(q.nome||'Jogador',q.pf,true)))}
+$('fb').onclick=()=>$('fr').hidden=false;$('fv').onclick=()=>$('fr').hidden=true;
+document.querySelectorAll('#fr [data-a]').forEach(b=>b.onclick=()=>{$('amigos').dataset.aba=b.dataset.a;document.querySelectorAll('#fr [data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 $('pb').onclick=()=>{$('pf').hidden=false;ultimo='';desenhaPerfil()};$('pc').onclick=()=>$('pf').hidden=true;
 // bônus do login diário, pela data do aparelho
 function bonusDiario(){const d=new Date(),hoje=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();if((perfil.dia|0)>=hoje)return;perfil.dia=hoje;perfil.bonus=(perfil.bonus|0)+10;salva();if(!run&&!peer)$('d').textContent='Login de hoje: você ganhou 10 moedas 🪙';if(!$('cf').hidden)desenhaCofre()}
@@ -370,15 +380,34 @@ function desenhaAmigos(uid){
  const area=$('amigosLista');area.replaceChildren();
  if(!uid){avisoAmigos('Entre com Google para adicionar amigos.');return}
  const pendentes=amigosDados.filter(d=>d.status==='pending'&&d.toUid===uid),enviados=amigosDados.filter(d=>d.status==='pending'&&d.fromUid===uid),aceitos=amigosDados.filter(d=>d.status==='accepted');
- const adicionar=(texto,acao,rotulo)=>{const item=document.createElement('div');item.className='amigo';const nome=document.createElement('span');nome.textContent=texto;item.append(nome);if(acao){const b=document.createElement('button');b.textContent=rotulo;b.onclick=acao;item.append(b)}area.append(item)};
+ const adicionar=(texto,acao,rotulo)=>{const item=document.createElement('div');item.className='amigo';item.dataset.t=rotulo==='Remover'?'a':'s';const nome=document.createElement('span');nome.textContent=texto;item.append(nome);if(acao){const b=document.createElement('button');b.textContent=rotulo;b.onclick=acao;item.append(b)}area.append(item)};
  pendentes.forEach(d=>adicionar('Pedido de '+(d.fromName||'Jogador')+' · ID '+d.fromId,async()=>{try{await db.collection('amizades'+SUF).doc(d.id).update({status:'accepted',toName:meuNome,acceptedAt:firebase.firestore.FieldValue.serverTimestamp()});avisoAmigos('Pedido aceito!')}catch(e){avisoAmigos('Não foi possível aceitar. Confira as regras do Firestore.')}},'Aceitar'));
  pendentes.forEach(d=>adicionar('Recusar pedido de '+(d.fromName||'Jogador')+' · ID '+d.fromId,async()=>{if(!confirm('Recusar este pedido de amizade?'))return;try{await db.collection('amizades'+SUF).doc(d.id).delete();avisoAmigos('Pedido recusado.')}catch(e){avisoAmigos('Não foi possível recusar. Confira as regras do Firestore.')}},'Recusar'));
  enviados.forEach(d=>adicionar('Pedido enviado · ID '+d.toId,null,''));
- aceitos.forEach(d=>{const outro=d.fromUid===uid?('ID '+d.toId+' · '+(d.toName||'Amigo')):('ID '+d.fromId+' · '+(d.fromName||'Amigo'));adicionar(outro,async()=>{if(!confirm('Remover este amigo?'))return;try{await db.collection('amizades'+SUF).doc(d.id).delete();avisoAmigos('Amigo removido.')}catch(e){avisoAmigos('Não foi possível remover. Confira as regras do Firestore.')}},'Remover')});
+ aceitos.forEach(d=>{const outro=d.fromUid===uid?('ID '+d.toId+' · '+(d.toName||'Amigo')):('ID '+d.fromId+' · '+(d.fromName||'Amigo'));adicionar(outro,async()=>{if(!confirm('Remover este amigo?'))return;try{await db.collection('amizades'+SUF).doc(d.id).delete();avisoAmigos('Amigo removido.')}catch(e){avisoAmigos('Não foi possível remover. Confira as regras do Firestore.')}},'Remover');
+  const chamar=document.createElement('button');chamar.textContent='Convidar';chamar.className='chamar';chamar.onclick=()=>chamarAmigo(uid,d);area.lastChild.append(chamar)});
+ $('ns').textContent=pendentes.length||'';
  if(!pendentes.length&&!enviados.length&&!aceitos.length)avisoAmigos('Nenhum pedido ou amigo por enquanto.');
 }
+async function chamarAmigo(uid,d){
+ if(!peer)host();
+ $('fr').hidden=true;
+ if(!peer||!code){avisoAmigos('Não foi possível criar a sala.');return}
+ try{
+  await db.collection('convites'+SUF).doc(d.fromUid===uid?d.toUid:d.fromUid).set({fromUid:uid,fromName:meuNome||'Jogador',sala:code,amizade:d.id,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  $('d').textContent='Convite enviado! Sala '+code+'. Espere o amigo entrar e toque em Jogar.';
+ }catch(e){avisoAmigos('Não foi possível chamar. Confira as regras do Firestore.')}
+}
+function ouvirConvites(uid){
+ pararAmigos.push(db.collection('convites'+SUF).doc(uid).onSnapshot(async p=>{
+  const c=p.data();if(!c||p.metadata.hasPendingWrites||run)return;
+  p.ref.delete().catch(()=>{});
+  if(Date.now()-(c.createdAt?.toMillis()||0)>300000)return;
+  if(confirm((c.fromName||'Um amigo')+' chamou você para jogar. Entrar na sala?')){$('fr').hidden=true;$('pf').hidden=true;join(String(c.sala))}
+ },()=>{}));
+}
 function ouvirAmizades(uid){
- pararDeOuvirAmigos();const ref=db.collection('amizades'+SUF);let enviados=[],recebidos=[];
+ pararDeOuvirAmigos();ouvirConvites(uid);const ref=db.collection('amizades'+SUF);let enviados=[],recebidos=[];
  const atualizar=()=>{const mapa=new Map();[...enviados,...recebidos].forEach(d=>mapa.set(d.id,{id:d.id,...d.data()}));amigosDados=[...mapa.values()];desenhaAmigos(uid)};
  pararAmigos.push(ref.where('fromUid','==',uid).onSnapshot(q=>{enviados=q.docs;atualizar()},()=>avisoAmigos('A leitura de amigos foi bloqueada. Atualize as regras do Firestore.')));
  pararAmigos.push(ref.where('toUid','==',uid).onSnapshot(q=>{recebidos=q.docs;atualizar()},()=>avisoAmigos('A leitura de amigos foi bloqueada. Atualize as regras do Firestore.')));
