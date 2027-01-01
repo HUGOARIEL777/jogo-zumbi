@@ -12,6 +12,9 @@
 #pf .card .av-card{width:auto;margin:0;padding:2px;border:2px solid #ffd35a;vertical-align:middle}.av-card img{width:48px;height:48px;display:block;border-radius:5px}
 #av{z-index:8!important}
 #ov #avb{display:none!important}
+#ls{position:absolute;inset:0;z-index:8;overflow:auto;padding:12px 16px;background:#151b26;text-align:center}#ls[hidden]{display:none}#ov:has(~ #ls:not([hidden])){visibility:hidden}
+#lv{float:left;font:700 13px system-ui;padding:8px 12px}#ll{clear:both;display:grid;gap:6px;max-width:520px;margin:auto}#ll>div{display:grid;text-align:left;padding:8px 10px;background:#1c2330;border:1px solid #485066;border-radius:9px}#ll progress{width:100%}
+#pf #hi{font:700 14px system-ui;padding:8px 16px;margin-top:6px;flex:none}
 </style>
 <title>Noite Sombria</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -124,6 +127,20 @@ p{margin:0;max-width:34ch;line-height:1.5}
 #av #ic{grid-template-columns:repeat(4,1fr);max-width:360px}
 </style>
 <div id="g">
+<style>
+#ov #menu{display:none;left:auto;right:0;top:0;bottom:0;width:200px;overflow:auto;z-index:6;padding:100px 10px 10px;background:rgba(13,17,23,.95)}
+#ov #menu.aberto{display:flex}
+#ov #menu button,#lado button{flex:none;text-align:left;padding:8px 12px;font:700 13px system-ui}
+#ov #menu #rb{position:static}
+#ov #mm{position:absolute;right:14px;top:52px;z-index:7;font:700 20px system-ui;padding:4px 14px}
+#lado{position:absolute;z-index:1;left:14px;top:52px;display:flex;flex-direction:column;gap:6px}
+#salas{display:none!important}
+#ov .mais{position:absolute;z-index:1;bottom:110px;width:44px;height:44px;font:700 26px system-ui;border-radius:10px}
+#ov:has(~ #fr:not([hidden])){visibility:visible}
+#fr{left:auto;width:min(360px,85%);z-index:9;border-left:2px solid #485066}
+.rot #lado{left:30px}.rot #ov #mm{right:30px}
+</style>
+<style>#ov #tl{display:none!important}#pf #nm{font:700 14px system-ui;padding:8px 16px;margin-top:6px;flex:none}</style>
 <canvas id="c"></canvas>
 <div id="hud"><span id="hp"></span><span id="wv"></span><span id="am"></span></div>
 <button class="b" id="rel">Recarregar</button>
@@ -134,7 +151,7 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div id="tc"><h1 id="t">Noite Sombria</h1><p id="d"></p></div>
 <div id="mo"></div>
 <button id="rb">🏆 Ranking</button>
-<div id="menu"><button id="cb">🎒 Cofre</button><button id="pb">👤 Perfil</button><button id="fb">👥 Amigos</button><button id="zb">🧟 Zumbis</button><button id="hb">❔ Como jogar</button></div>
+<div id="menu"><button id="cb">🎒 Cofre</button><button id="pb">👤 Perfil</button><button id="fb">👥 Amigos</button><button id="cq">🏅 Conquistas</button><button id="zb">🧟 Zumbis</button><button id="hb">❔ Como jogar</button></div>
 <canvas id="hero" width="360" height="240" aria-label="Seu personagem"></canvas>
 <div id="salas"><button id="mk">Criar sala</button><button id="jn">Entrar em sala</button></div>
 <div id="jogar"><div class="row" id="df" role="group" aria-label="Dificuldade"><button data-d="0">Fácil</button><button data-d="1">Normal</button><button data-d="2">Difícil</button></div><button id="go">Jogar</button></div>
@@ -148,7 +165,8 @@ p{margin:0;max-width:34ch;line-height:1.5}
 <div class="abas"><button data-a="a" aria-pressed="true">Amigos</button><button data-a="b">Adicionar</button><button data-a="s">Solicitações <b id="ns"></b></button></div>
 <div class="linha"><input id="amigoId" inputmode="numeric" maxlength="9" placeholder="ID do jogador"><button id="adicionarAmigo">Enviar pedido</button></div><p id="amigosStatus">Entre com Google para adicionar amigos.</p><div id="amigosLista"></div></div></div>
 <div id="av" hidden role="dialog" aria-label="Avatar"><button id="avv">← Voltar</button><h3>Escolha seu avatar</h3><div id="ic"></div></div>
-<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
+<div id="ls" hidden role="dialog"><button id="lv">← Voltar</button><h3 id="lt"></h3><div id="ll"></div></div>
+<div id="pf" hidden role="dialog" aria-label="Perfil"><div id="pfl"><canvas id="pfb" width="180" height="260" aria-label="Seu personagem"></canvas><div id="cards"></div></div><button id="hi">📜 Histórico</button><p id="cs" role="status"></p><div class="row"><button id="gl" hidden>Entrar com Google</button><button id="en" hidden>🎁 Enviar moedas</button><button id="pc">← Voltar</button></div></div>
 </div>
 <script>
 // versão de teste (pasta /teste/): dados e salas separados. Na versão principal isto não faz nada.
@@ -261,6 +279,8 @@ let meuNome='';try{meuNome=limpa(localStorage.getItem('nzNome'))}catch(e){}
 const mostraNome=()=>$('nm').textContent=meuNome?`Nome: ${meuNome} ✎`:'Colocar meu nome ✎';mostraNome();
 $('nm').onclick=()=>{const t=prompt('Seu nome (até 20 caracteres)',meuNome);if(t===null)return;meuNome=limpa(t);try{localStorage.setItem('nzNome',meuNome)}catch(e){}mostraNome();nuvem();if(guest)send(guest,{t:'nome',nome:meuNome})};
 function end(){run=false;contaOndas();
+perfil.melhorOnda=Math.max(perfil.melhorOnda|0,wave|0);if(others.size)perfil.dupla=1;
+perfil.hist=limpaHist([{t:Date.now(),o:wave|0,a:myK|0,d:dif|0},...(perfil.hist||[])]);
 if(myK>contado){perfil.kills+=myK-contado;contado=myK}perfil.xp=(perfil.xp|0)+10;salva();
 const ganho=myK*5+20*Math.max(0,wave-1)+10,nv=nivel(xpDe(perfil)),xpMsg=` +${ganho} XP${nv>nivelAntes?` · Você subiu para o nível ${nv}! 🎉`:''}`;let best=0;try{best=+localStorage.getItem('nz2')||0;if(myK>best)localStorage.setItem('nz2',myK)}catch(e){}
 lobby('Você caiu',others.size?`Onda ${wave}. `+placar().map((q,i)=>`${i+1}º ${q.nome}: ${q.k}`).join(' · ')+xpMsg:`Onda ${wave}, ${myK} zumbis derrubados. Recorde: ${Math.max(best,myK)}.`+xpMsg,'Jogar de novo');$('ov').hidden=false}
@@ -344,12 +364,21 @@ $('mk').onclick=host;$('jn').onclick=join;
 // ---- perfil: fica salvo no aparelho de cada jogador ----
 const num=v=>Math.max(0,Math.floor(+v)||0);
 let perfil={};try{perfil=JSON.parse(localStorage.getItem('nzPerfil'))||{}}catch(e){}
-perfil={xp:num(perfil.xp),id:num(perfil.id)||100000000+rnd(900000000),kills:num(perfil.kills),likes:num(perfil.likes),partidas:num(perfil.partidas),bonus:num(perfil.bonus),presente:num(perfil.presente),pago:num(perfil.pago),dia:num(perfil.dia),donas:num(perfil.donas),skin:num(perfil.skin),arma:num(perfil.arma),icone:num(perfil.icone)};
+perfil={xp:num(perfil.xp),id:num(perfil.id)||100000000+rnd(900000000),kills:num(perfil.kills),likes:num(perfil.likes),partidas:num(perfil.partidas),bonus:num(perfil.bonus),presente:num(perfil.presente),pago:num(perfil.pago),dia:num(perfil.dia),donas:num(perfil.donas),skin:num(perfil.skin),arma:num(perfil.arma),icone:num(perfil.icone),melhorOnda:num(perfil.melhorOnda),dupla:num(perfil.dupla),hist:limpaHist(perfil.hist)};
 if(location.hash==='#id1')perfil.id=1; // link do dono: abrir uma vez grava o ID 1 neste aparelho
 let nuvem=()=>{};
 const bit=(tipo,i)=>1<<(tipo==='skin'?i:8+i),tem=(tipo,i)=>{const k=(tipo==='skin'?SKINS:ARMAS)[i];return!!k&&(!k.preco||!!(perfil.donas&bit(tipo,i)))};
 // moedas: login diário (10 por dia) e presentes do dono
-const premio=()=>((n=>5*n*n+25*n)(Math.floor((perfil.kills|0)/100)))+(m=>m?400+(m-1)*800+100*(m-1)*(m-2):0)(Math.floor((perfil.kills|0)/1000));
+// histórico: 20 partidas mais novas, sem repetir
+function limpaHist(h){const m=new Map();for(const q of Array.isArray(h)?h:[])if(q&&q.t>0)m.set(+q.t,{t:+q.t,o:q.o|0,a:q.a|0,d:q.d|0});return[...m.values()].sort((a,b)=>b.t-a.t).slice(0,20)}
+// [nome, o que fazer, campo do perfil, meta, moedas]
+const CONQ=[['Primeira noite','Jogue 1 partida','partidas',1,20],['Caçador','Elimine 25 zumbis','kills',25,20],['Centenário','Elimine 100 zumbis','kills',100,50],['Veterano','Jogue 10 partidas','partidas',10,50],['Quinta onda','Chegue à onda 5','melhorOnda',5,60],['Mata-chefão','Passe da onda 5, a do chefão','melhorOnda',6,80],['Lenda','Chegue à onda 10','melhorOnda',10,100],['Em dupla','Jogue com um amigo na sala','dupla',1,40]];
+const premioConq=()=>CONQ.reduce((t,[,,k,meta,m])=>t+((perfil[k]|0)>=meta?m:0),0);
+function mostraLista(conq){const linhas=conq?CONQ.map(([n,d,k,meta,m])=>{const v=Math.min(meta,perfil[k]|0),ok=v>=meta;return[`${ok?'🏅':'🔒'} ${n} · ${m} 🪙`,`${d} (${v}/${meta})`,v/meta]}):limpaHist(perfil.hist).map(q=>[new Date(q.t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),`Onda ${q.o} · ${q.a} abates · ${['Fácil','Normal','Difícil'][q.d]||'Normal'}`]);
+$('lt').textContent=conq?'🏅 Conquistas':'📜 Histórico';
+$('ll').replaceChildren(...linhas.map(([a,b,pct])=>{const d=document.createElement('div'),t=document.createElement('b'),p=document.createElement('span');t.textContent=a;p.textContent=b;d.append(t,p);if(pct!==undefined){const g=document.createElement('progress');g.value=pct;d.append(g)}return d}));
+if(!linhas.length)$('ll').textContent='Nenhuma partida registrada ainda.';$('ls').hidden=false}
+const premio=()=>premioConq()+((n=>5*n*n+25*n)(Math.floor((perfil.kills|0)/100)))+(m=>m?400+(m-1)*800+100*(m-1)*(m-2):0)(Math.floor((perfil.kills|0)/1000));
 const moedas=()=>Math.max(0,(perfil.bonus|0)+(perfil.presente|0)+premio()-(perfil.pago|0));
 const salva=()=>{for(const t of['skin','arma'])if(!tem(t,perfil[t]|0))perfil[t]=0;try{localStorage.setItem('nzPerfil',JSON.stringify(perfil))}catch(e){}nuvem()};salva();
 // XP: 5 por abate, 20 por onda vencida e 10 por partida (perfil.xp guarda o que não vem dos abates)
@@ -357,7 +386,7 @@ const xpDe=q=>(q.kills|0)*5+(q.xp|0),nivel=x=>Math.floor((1+Math.sqrt(1+x/12.5))
 let ondaVista=0,nivelAntes=1;
 const contaOndas=()=>{if(wave>ondaVista){if(ondaVista>0){perfil.xp=(perfil.xp|0)+20*(wave-ondaVista);salva()}ondaVista=wave}};
 setInterval(()=>{if(run)contaOndas()},400);
-const limpaPf=q=>({xp:num(q?.xp),id:num(q?.id),kills:num(q?.kills),likes:num(q?.likes),partidas:num(q?.partidas),bonus:num(q?.bonus),presente:num(q?.presente),pago:num(q?.pago),dia:num(q?.dia),donas:num(q?.donas),skin:num(q?.skin),arma:num(q?.arma),icone:num(q?.icone)});
+const limpaPf=q=>({xp:num(q?.xp),id:num(q?.id),kills:num(q?.kills),likes:num(q?.likes),partidas:num(q?.partidas),bonus:num(q?.bonus),presente:num(q?.presente),pago:num(q?.pago),dia:num(q?.dia),donas:num(q?.donas),skin:num(q?.skin),arma:num(q?.arma),icone:num(q?.icone),melhorOnda:num(q?.melhorOnda),dupla:num(q?.dupla),hist:limpaHist(q?.hist)});
 const curtiu=new Set(),curtidoPor=new Set();let sala=[],contado=0,ultimo='';
 function ganhaLike(de){if(curtidoPor.has(de))return;curtidoPor.add(de);perfil.likes++;salva();desenhaPerfil()}
 function curtir(id){curtiu.add(id);if(guest)send(guest,{t:'like',to:id});else for(const o of others.values())if(o.conn.pf?.id===id)send(o.conn,{t:'like',de:perfil.id});desenhaPerfil()}
@@ -374,6 +403,16 @@ FOTOS.push('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEB
 function marcaIcone(){[...$('ic').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===(perfil.icone|0)));$('avb').innerHTML=`<img src="${FOTOS[perfil.icone|0]||FOTOS[0]}" alt="">`}
 $('avb').onclick=()=>{$('av').hidden=false;marcaIcone()};$('avv').onclick=()=>$('av').hidden=true;
 ICONES.slice(0,FOTOS.length).forEach((t,i)=>{const b=document.createElement('button');b.innerHTML=`<img src="${FOTOS[i]}" alt="Avatar ${i+1}">`;b.onclick=()=>{perfil.icone=i;salva();marcaIcone();ultimo='';desenhaPerfil()};b.hidden=i===7;$('ic').append(b)});
+$('hi').onclick=()=>mostraLista(false);$('cq').onclick=()=>mostraLista(true);$('lv').onclick=()=>$('ls').hidden=true;
+{const ov=$('ov'),m=$('menu'),cria=(tag,id,txt,pai,cls)=>{const e=document.createElement(tag);e.id=id;e.textContent=txt;if(cls)e.className=cls;pai.append(e);return e};
+const lado=cria('div','lado','',ov);lado.append($('pb'));m.append($('fb'));$('pf').insertBefore($('nm'),$('cs'));m.append($('rb'));
+cria('button','mm','☰',ov).onclick=()=>m.classList.toggle('aberto');
+m.addEventListener('click',()=>m.classList.remove('aberto'));
+for(const[id,pos]of[['m1','calc(50% - 130px)'],['m2','calc(50% + 86px)']]){const b=cria('button',id,'+',ov,'mais');b.style.left=pos;b.setAttribute('aria-label','Chamar amigo');b.onclick=()=>{m.classList.remove('aberto');$('fr').hidden=false}}
+const linha=cria('div','sl','',$('fr'),'row');
+cria('button','s1','Criar sala',linha).onclick=()=>{$('fr').hidden=true;$('mk').click()};
+cria('button','s2','Entrar em sala',linha).onclick=()=>{$('fr').hidden=true;$('jn').click()};}
+
 $('fb').onclick=()=>$('fr').hidden=false;$('fv').onclick=()=>$('fr').hidden=true;
 document.querySelectorAll('#fr [data-a]').forEach(b=>b.onclick=()=>{$('amigos').dataset.aba=b.dataset.a;document.querySelectorAll('#fr [data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 marcaIcone();
@@ -479,7 +518,7 @@ try{const ref=db.collection('perfis'+SUF).doc(u.uid),snap=await ref.get({source:
 let dono='';try{dono=localStorage.getItem('nzDono')||''}catch(e){}
 if(auth.currentUser?.uid!==u.uid)return;
 const meu=!dono||dono===u.uid; // o progresso deste aparelho só junta com a própria conta
-if(n){const c=limpaPf(n),maior=k=>meu?Math.max(c[k],perfil[k]):c[k];perfil={id:meu&&perfil.id===1?1:c.id||perfil.id,kills:maior('kills'),likes:maior('likes'),partidas:maior('partidas'),xp:meu?Math.max(c.xp,perfil.xp|0):c.xp,skin:c.skin,arma:c.arma,icone:c.icone,bonus:meu?Math.max(c.bonus,perfil.bonus|0)+(perfil.dia>c.dia&&c.dia&&(perfil.bonus|0)<=c.bonus?10:0):c.bonus,pago:meu?Math.max(c.pago,perfil.pago|0):c.pago,dia:meu?Math.max(c.dia,perfil.dia|0):c.dia,presente:meu&&c.id===perfil.id?Math.max(c.presente,perfil.presente|0):c.presente,donas:meu?c.donas|perfil.donas:c.donas};meuNome=limpa(n.nome)||meuNome}
+if(n){const c=limpaPf(n),maior=k=>meu?Math.max(c[k],perfil[k]):c[k];perfil={id:meu&&perfil.id===1?1:c.id||perfil.id,kills:maior('kills'),likes:maior('likes'),partidas:maior('partidas'),xp:meu?Math.max(c.xp,perfil.xp|0):c.xp,skin:c.skin,arma:c.arma,icone:c.icone,melhorOnda:meu?Math.max(c.melhorOnda,perfil.melhorOnda|0):c.melhorOnda,dupla:meu?c.dupla|perfil.dupla:c.dupla,hist:meu?limpaHist([...c.hist,...(perfil.hist||[])]):c.hist,bonus:meu?Math.max(c.bonus,perfil.bonus|0)+(perfil.dia>c.dia&&c.dia&&(perfil.bonus|0)<=c.bonus?10:0):c.bonus,pago:meu?Math.max(c.pago,perfil.pago|0):c.pago,dia:meu?Math.max(c.dia,perfil.dia|0):c.dia,presente:meu&&c.id===perfil.id?Math.max(c.presente,perfil.presente|0):c.presente,donas:meu?c.donas|perfil.donas:c.donas};meuNome=limpa(n.nome)||meuNome}
 else if(!meu){perfil={id:100000000+rnd(900000000),kills:0,likes:0,partidas:0};meuNome=''}
 try{localStorage.setItem('nzDono',u.uid);localStorage.setItem('nzNome',meuNome)}catch(e){}
 const novoId=await reserva(u.uid,perfil.id);if(novoId!==perfil.id){perfil.id=novoId;perfil.presente=0}
